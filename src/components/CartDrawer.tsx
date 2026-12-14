@@ -81,28 +81,25 @@ export function CartDrawer({
     const itemLines = items
       .map((entry, idx) => {
         const subtotal = entry.menu.price * entry.quantity;
-        return `${idx + 1}. *${entry.menu.name}* × ${entry.quantity} — ${formatRupiah(subtotal)}`;
+        return `${idx + 1}. ${entry.menu.name} × ${entry.quantity} — ${formatRupiah(subtotal)}`;
       })
       .join('\n');
 
     return [
-      '🍰 *NEW ORDER — BAKEAWAYY CAKE* ✨',
-      '━━━━━━━━━━━━━━━━━━━━',
+      'NEW ORDER — BAKEAWAY CAKE',
       '',
-      '🧁 *Menu Ordered:*',
+      'Menu Ordered:',
       itemLines,
       '',
-      `💰 *Total:* *${formatRupiah(grandTotal)}*`,
-      '━━━━━━━━━━━━━━━━━━━━',
+      `Total: ${formatRupiah(grandTotal)}`,
       '',
-      '📋 *Customer Details:*',
-      `• *Name:* ${customerName.trim()}`,
-      `• *Payment:* ${paymentMethod}`,
-      `• *Pickup/Delivery:* ${pickupDelivery}`,
       '',
-      '━━━━━━━━━━━━━━━━━━━━',
-      'Thank you for ordering from *Bakeawayy Cake*! 💜',
-      'Please let us know once confirmed.',
+      'Customer Details:',
+      `•  Name: ${customerName.trim()}`,
+      `•  Payment: ${paymentMethod}`,
+      `•  Pickup/Delivery: ${pickupDelivery}`,
+      '',
+      'Thank you for ordering from Bakeaway Cake! 💜',
     ].join('\n');
   };
 
