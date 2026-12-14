@@ -30,7 +30,6 @@ function loadInitialCart(): CartItem[] {
 export default function App() {
   const [menus, setMenus] = useState<MenuItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [cart, setCart] = useState<CartItem[]>(loadInitialCart);
@@ -43,7 +42,6 @@ export default function App() {
       const result = await fetchMenus();
       if (!active) return;
       setMenus(result.items);
-      setIsDemoMode(result.isDemo);
       setIsLoading(false);
     }
     load();
@@ -146,12 +144,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8F6FC] text-[#1E1B2E]">
-      {isDemoMode && (
-        <div className="w-full bg-[#363173] px-4 py-1.5 text-center font-mono text-[11px] tracking-[0.04em] text-white">
-          Demo Mode (Supabase not connected yet)
-        </div>
-      )}
-
       <header className="sticky top-0 z-30 border-b border-white/15 bg-[#5B56A3] text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           <a

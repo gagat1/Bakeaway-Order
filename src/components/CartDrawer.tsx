@@ -174,10 +174,10 @@ export function CartDrawer({
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EFEBF8] text-[#5B56A3]">
             <ShoppingBag className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h3 className="mt-5 font-editorial text-3xl font-medium text-[#1E1B2E]">
+          <h3 className="mt-5 font-sans text-[26px] font-medium text-[#1E1B2E]">
             Your order bag is empty
           </h3>
-          <p className="mt-2 max-w-sm text-sm text-[#5C5675]">
+          <p className="mt-2 max-w-sm text-[13px] text-[#5C5675]">
             Pick your favorite cookies, salt bread, donuts, or Basque burnt cheesecake to start ordering.
           </p>
           <button
@@ -314,7 +314,7 @@ export function CartDrawer({
                           if (nameError) setNameError(undefined);
                         }}
                         placeholder="Enter your name"
-                        className={`mt-1.5 min-h-[44px] w-full rounded-[50px] border bg-white px-4 py-2.5 text-sm text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:outline-none ${
+                        className={`mt-1.5 min-h-[44px] w-full rounded-[50px] border bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:outline-none ${
                           nameError
                             ? 'border-[#6B2E78] ring-1 ring-[#6B2E78]'
                             : 'border-[#5B56A3]/20 focus:border-[#5B56A3]'
@@ -343,7 +343,7 @@ export function CartDrawer({
                               role="radio"
                               aria-checked={active}
                               onClick={() => setPaymentMethod(option)}
-                              className={`min-h-[44px] rounded-[50px] border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                              className={`min-h-[44px] rounded-[50px] border px-4 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                                 active
                                   ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
                                   : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
@@ -374,7 +374,7 @@ export function CartDrawer({
                               role="radio"
                               aria-checked={active}
                               onClick={() => setPickupDelivery(option)}
-                              className={`min-h-[44px] rounded-[50px] border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                              className={`min-h-[44px] rounded-[50px] border px-2.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                                 active
                                   ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
                                   : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
@@ -390,10 +390,10 @@ export function CartDrawer({
 
                   <div className="border-t border-[#5B56A3]/15 pt-4">
                     <div className="flex items-baseline justify-between">
-                      <span className="text-sm font-medium text-[#5C5675]">
+                      <span className="text-[13px] font-medium text-[#5C5675]">
                         Grand Total ({totalItems} {totalItems === 1 ? 'item' : 'items'})
                       </span>
-                      <span className="tabular-nums text-2xl font-bold text-[#1E1B2E]">
+                      <span className="tabular-nums text-[18px] font-bold text-[#1E1B2E]">
                         {formatRupiah(grandTotal)}
                       </span>
                     </div>
@@ -451,18 +451,10 @@ export function CartDrawer({
           </div>
 
           <div className="border-t border-[#5B56A3]/15 bg-white px-4 py-3.5 lg:hidden">
-            <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-medium text-[#5C5675]">
-                  Total ({totalItems} {totalItems === 1 ? 'item' : 'items'})
-                </p>
-                <p className="tabular-nums text-lg font-bold text-[#1E1B2E]">
-                  {formatRupiah(grandTotal)}
-                </p>
-              </div>
+            <div className="mx-auto max-w-5xl">
               <button
                 type="submit"
-                className="inline-flex min-h-[48px] flex-1 max-w-[240px] items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] active:scale-[0.98] cursor-pointer"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] active:scale-[0.98] cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 <span>Order via WhatsApp</span>
