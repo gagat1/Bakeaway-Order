@@ -1,0 +1,479 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+} from 'lucide-react';
+import { CartItem, PaymentMethod, PickupDeliveryMethod } from '../types/menu';
+import { formatRupiah } from '../utils/format';
+import { DishImage } from './DishImage';
+
+// Replace with Bakeawayy Cake's WhatsApp number in international format (no '+' or spaces)
+const WHATSAPP_NUMBER = '6285865715926';
+
+interface CartDrawerProps {
+  isOpen: boolean;
+  items: CartItem[];
+  onClose: () => void;
+  onUpdateQty: (id: string, delta: number) => void;
+  onRemoveItem: (id: string) => void;
+  onClearCart: () => void;
+}
+
+const PAYMENT_OPTIONS: PaymentMethod[] = ['QRIS', 'Cash'];
+const PICKUP_DELIVERY_OPTIONS: PickupDeliveryMethod[] = ['COD', 'Maxim', 'Self Pickup'];
+
+export function CartDrawer({
+  isOpen,
+  items,
+  onClose,
+  onUpdateQty,
+  onRemoveItem,
+  onClearCart,
+}: CartDrawerProps) {
+  const [customerName, setCustomerName] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('QRIS');
+  const [pickupDelivery, setPickupDelivery] = useState<PickupDeliveryMethod>('Self Pickup');
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
+  const [generatedOrder, setGeneratedOrder] = useState<{
+    url: string;
+    message: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const grandTotal = items.reduce((sum, item) => sum + item.menu.price * item.quantity, 0);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setGeneratedOrder(null);
+      setCopied(false);
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const buildWhatsAppMessage = (): string => {
+    const itemLines = items
+      .map((entry, idx) => {
+        const subtotal = entry.menu.price * entry.quantity;
+        return `${idx + 1}. *${entry.menu.name}* × ${entry.quantity} — ${formatRupiah(subtotal)}`;
+      })
+      .join('\n');
+
+    return [
+      '🍰 *NEW ORDER — BAKEAWAYY CAKE* ✨',
+      '━━━━━━━━━━━━━━━━━━━━',
+      '',
+      '🧁 *Menu Ordered:*',
+      itemLines,
+      '',
+      `💰 *Total:* *${formatRupiah(grandTotal)}*`,
+      '━━━━━━━━━━━━━━━━━━━━',
+      '',
+      '📋 *Customer Details:*',
+      `• *Name:* ${customerName.trim()}`,
+      `• *Payment:* ${paymentMethod}`,
+      `• *Pickup/Delivery:* ${pickupDelivery}`,
+      '',
+      '━━━━━━━━━━━━━━━━━━━━',
+      'Thank you for ordering from *Bakeawayy Cake*! 💜',
+      'Please let us know once confirmed.',
+    ].join('\n');
+  };
+
+  const handleCheckout = (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!customerName.trim()) {
+      setNameError('Please enter your name.');
+      nameInputRef.current?.focus();
+      return;
+    }
+
+    setNameError(undefined);
+    const message = buildWhatsAppMessage();
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    setGeneratedOrder({ url, message });
+
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopySummary = async () => {
+    if (!generatedOrder) return;
+    try {
+      await navigator.clipboard.writeText(generatedOrder.message);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-[#F8F6FC] text-[#1E1B2E]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="order-summary-title"
+    >
+      <header className="border-b border-[#5B56A3]/20 bg-[#5B56A3] text-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back to Menu"
+            className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-white/30 text-white transition-colors hover:bg-white/15 cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <div className="text-center">
+            <h2 id="order-summary-title" className="font-editorial text-2xl font-medium text-white sm:text-3xl">
+              Order Summary
+            </h2>
+          </div>
+
+          <div className="w-[110px] text-right hidden sm:block">
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearCart}
+                className="text-xs font-medium text-white/85 underline-offset-4 hover:text-white hover:underline cursor-pointer"
+              >
+                Clear bag
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {items.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EFEBF8] text-[#5B56A3]">
+            <ShoppingBag className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h3 className="mt-5 font-editorial text-3xl font-medium text-[#1E1B2E]">
+            Your order bag is empty
+          </h3>
+          <p className="mt-2 max-w-sm text-sm text-[#5C5675]">
+            Pick your favorite cookies, salt bread, donuts, or Basque burnt cheesecake to start ordering.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-6 min-h-[44px] rounded-[50px] bg-[#5B56A3] px-7 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] cursor-pointer"
+          >
+            Browse Bakeawayy Menu
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleCheckout} noValidate className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto">
+            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-12 lg:gap-8 lg:px-8">
+              <div className="space-y-4 lg:col-span-7">
+                <div className="flex items-center justify-between border-b border-[#5B56A3]/20 pb-2">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#5B56A3]">
+                    Selected Items ({totalItems})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClearCart}
+                    className="text-xs font-medium text-[#5C5675] underline-offset-4 hover:text-[#5B56A3] hover:underline sm:hidden cursor-pointer"
+                  >
+                    Clear bag
+                  </button>
+                </div>
+
+                {items.map((entry) => {
+                  const lineTotal = entry.menu.price * entry.quantity;
+                  return (
+                    <div
+                      key={entry.menu.id}
+                      className="rounded-[22px] bg-[#EFEBF8] p-4 sm:p-5"
+                    >
+                      <div className="flex gap-4">
+                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[14px] bg-[#E3DCF2]">
+                          <DishImage
+                            src={entry.menu.image_url}
+                            alt={entry.menu.name}
+                            category={entry.menu.category}
+                            isReady={entry.menu.is_ready}
+                            crop={entry.menu.image_crop}
+                            compact
+                            className="h-full w-full"
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#5B56A3]">
+                                {entry.menu.category}
+                              </span>
+                              <h3 className="truncate text-base font-semibold text-[#1E1B2E]">
+                                {entry.menu.name}
+                              </h3>
+                              <p className="mt-0.5 tabular-nums text-xs text-[#5C5675]">
+                                {formatRupiah(entry.menu.price)} each
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveItem(entry.menu.id)}
+                              aria-label={`Remove ${entry.menu.name}`}
+                              className="-mr-2 -mt-1 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-[#5C5675] transition-colors hover:text-[#5B56A3] cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-3">
+                            <div
+                              className="inline-flex items-center rounded-[50px] border border-[#5B56A3]/20 bg-white"
+                              role="group"
+                              aria-label={`Adjust quantity for ${entry.menu.name}`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(entry.menu.id, -1)}
+                                aria-label={`Decrease ${entry.menu.name}`}
+                                className="flex h-[40px] w-[40px] items-center justify-center rounded-l-[50px] text-[#1E1B2E] transition-colors hover:text-[#5B56A3] cursor-pointer"
+                              >
+                                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <span className="min-w-[28px] text-center tabular-nums text-sm font-semibold">
+                                {entry.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onUpdateQty(entry.menu.id, 1)}
+                                aria-label={`Increase ${entry.menu.name}`}
+                                className="flex h-[40px] w-[40px] items-center justify-center rounded-r-[50px] text-[#1E1B2E] transition-colors hover:text-[#5B56A3] cursor-pointer"
+                              >
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+
+                            <span className="tabular-nums text-base font-semibold text-[#1E1B2E]">
+                              {formatRupiah(lineTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="lg:col-span-5">
+                <div className="sticky top-6 space-y-5 rounded-[25px] bg-[#EFEBF8] p-5 sm:p-6">
+                  <div className="border-b border-[#5B56A3]/20 pb-2">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#5B56A3]">
+                      Customer Details
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="customer-name"
+                        className="block text-xs font-semibold text-[#1E1B2E]"
+                      >
+                        Name <span className="text-[#6B2E78]">*</span>
+                      </label>
+                      <input
+                        ref={nameInputRef}
+                        id="customer-name"
+                        type="text"
+                        required
+                        value={customerName}
+                        onChange={(e) => {
+                          setCustomerName(e.target.value);
+                          if (nameError) setNameError(undefined);
+                        }}
+                        placeholder="Enter your name"
+                        className={`mt-1.5 min-h-[44px] w-full rounded-[50px] border bg-white px-4 py-2.5 text-sm text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:outline-none ${
+                          nameError
+                            ? 'border-[#6B2E78] ring-1 ring-[#6B2E78]'
+                            : 'border-[#5B56A3]/20 focus:border-[#5B56A3]'
+                        }`}
+                      />
+                      {nameError && (
+                        <p className="mt-1 text-xs font-medium text-[#6B2E78]">{nameError}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold text-[#1E1B2E]">
+                        Payment <span className="text-[#6B2E78]">*</span>
+                      </span>
+                      <div
+                        className="mt-1.5 grid grid-cols-2 gap-2.5"
+                        role="radiogroup"
+                        aria-label="Payment Method"
+                      >
+                        {PAYMENT_OPTIONS.map((option) => {
+                          const active = paymentMethod === option;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => setPaymentMethod(option)}
+                              className={`min-h-[44px] rounded-[50px] border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                                active
+                                  ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
+                                  : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold text-[#1E1B2E]">
+                        Pickup/Delivery <span className="text-[#6B2E78]">*</span>
+                      </span>
+                      <div
+                        className="mt-1.5 grid grid-cols-3 gap-2"
+                        role="radiogroup"
+                        aria-label="Pickup or Delivery Method"
+                      >
+                        {PICKUP_DELIVERY_OPTIONS.map((option) => {
+                          const active = pickupDelivery === option;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => setPickupDelivery(option)}
+                              className={`min-h-[44px] rounded-[50px] border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                                active
+                                  ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
+                                  : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
+                              }`}
+                            >
+                              {option}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#5B56A3]/15 pt-4">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-sm font-medium text-[#5C5675]">
+                        Grand Total ({totalItems} {totalItems === 1 ? 'item' : 'items'})
+                      </span>
+                      <span className="tabular-nums text-2xl font-bold text-[#1E1B2E]">
+                        {formatRupiah(grandTotal)}
+                      </span>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="mt-4 hidden lg:flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#46418A] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B56A3] cursor-pointer"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Order via WhatsApp</span>
+                    </button>
+                  </div>
+
+                  {generatedOrder && (
+                    <div className="rounded-[18px] border border-[#5B56A3]/30 bg-white p-4">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#5B56A3]">
+                        WhatsApp Order Ready
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#5C5675]">
+                        If WhatsApp did not open automatically, tap below or copy your order text.
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <a
+                          href={generatedOrder.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[50px] bg-[#5B56A3] px-4 py-2 text-xs font-medium text-white hover:bg-[#46418A]"
+                        >
+                          <span>Open WhatsApp</span>
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={handleCopySummary}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[50px] border border-[#5B56A3]/25 bg-[#F8F6FC] px-4 py-2 text-xs font-medium text-[#1E1B2E] hover:border-[#5B56A3] hover:text-[#5B56A3] cursor-pointer"
+                        >
+                          {copied ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#5B56A3]" aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Copy Text</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-[#5B56A3]/15 bg-white px-4 py-3.5 lg:hidden">
+            <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-medium text-[#5C5675]">
+                  Total ({totalItems} {totalItems === 1 ? 'item' : 'items'})
+                </p>
+                <p className="tabular-nums text-lg font-bold text-[#1E1B2E]">
+                  {formatRupiah(grandTotal)}
+                </p>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex min-h-[48px] flex-1 max-w-[240px] items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] active:scale-[0.98] cursor-pointer"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Order via WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
