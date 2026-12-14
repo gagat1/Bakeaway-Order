@@ -38,7 +38,7 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
           )}
         </div>
 
-        <div className="mt-2 sm:mt-3.5 flex items-center gap-1.5 font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.08em] text-[#5B56A3]">
+        <div className="mt-2 sm:mt-3.5 flex items-center gap-1.5 font-mono text-[8px] sm:text-[10px] uppercase tracking-[0.08em] text-[#5B56A3]">
           <span className="truncate">{item.category}</span>
           {!isAvailable && (
             <>
@@ -51,7 +51,7 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
         </div>
 
         <h3
-          className={`mt-1 text-xs sm:text-base lg:text-lg font-semibold leading-snug tracking-tight line-clamp-2 ${
+          className={`mt-1 text-[13px] sm:text-base lg:text-lg font-semibold leading-snug tracking-tight line-clamp-2 ${
             isAvailable ? 'text-[#1E1B2E]' : 'text-[#5C5675]'
           }`}
         >
@@ -61,7 +61,7 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
 
       <div className="mt-2.5 sm:mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 border-t border-[#5B56A3]/15 pt-2 sm:pt-3.5">
         <span
-          className={`tabular-nums text-xs sm:text-base font-semibold ${
+          className={`tabular-nums text-[13px] sm:text-base font-bold ${
             isAvailable ? 'text-[#1E1B2E]' : 'text-[#5C5675]'
           }`}
         >
