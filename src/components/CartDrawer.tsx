@@ -15,7 +15,7 @@ import { formatRupiah } from '../utils/format';
 import { DishImage } from './DishImage';
 
 // Replace with Bakeawayy Cake's WhatsApp number in international format (no '+' or spaces)
-const WHATSAPP_NUMBER = '6285865715926';
+const WHATSAPP_NUMBER = '6282147991712';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -143,22 +143,22 @@ export function CartDrawer({
     >
       <header className="border-b border-[#5B56A3]/20 bg-[#5B56A3] text-white">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Back to Menu"
-            className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-white/30 text-white transition-colors hover:bg-white/15 cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back to Menu"
+              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full border border-white/30 text-white transition-colors hover:bg-white/15 shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
 
-          <div className="text-center">
-            <h2 id="order-summary-title" className="font-editorial text-2xl font-medium text-white sm:text-3xl">
+            <h2 id="order-summary-title" className="font-sans text-[18px] font-semibold text-white">
               Order Summary
             </h2>
           </div>
 
-          <div className="w-[110px] text-right hidden sm:block">
+          <div className="text-right hidden sm:block">
             {items.length > 0 && (
               <button
                 type="button"
@@ -235,11 +235,11 @@ export function CartDrawer({
                               <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#5B56A3]">
                                 {entry.menu.category}
                               </span>
-                              <h3 className="truncate text-base font-semibold text-[#1E1B2E]">
+                              <h3 className="truncate text-[14px] font-semibold text-[#1E1B2E]">
                                 {entry.menu.name}
                               </h3>
                               <p className="mt-0.5 tabular-nums text-xs text-[#5C5675]">
-                                {formatRupiah(entry.menu.price)} each
+                                {formatRupiah(entry.menu.price)}
                               </p>
                             </div>
                             <button

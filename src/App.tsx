@@ -311,7 +311,7 @@ export default function App() {
             <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
               <div className="flex flex-col justify-between lg:col-span-6 lg:py-2">
                 <div>
-                  <h2 className="font-editorial text-[32px] font-normal leading-[1.05] tracking-tight text-white text-balance">
+                  <h2 className="font-sans text-[30px] font-normal leading-[36px] tracking-tight text-white text-balance">
                     Buttery salt bread, chunky cookies &amp; Basque cheesecake.
                   </h2>
                   <p className="mt-4 max-w-md text-[13px] leading-relaxed text-white/90">
