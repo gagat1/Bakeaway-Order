@@ -11,7 +11,8 @@ interface MenuCardProps {
 }
 
 export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) {
-  const isAvailable = item.is_ready;
+  const isAvailable = item.is_ready && item.stock > 0;
+  const reachedMaxStock = quantity >= item.stock;
 
   return (
     <article
@@ -38,16 +39,11 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
           )}
         </div>
 
-        <div className="mt-2 sm:mt-3.5 flex items-center gap-1.5 font-mono text-[8px] sm:text-[10px] uppercase tracking-[0.08em] text-[#5B56A3]">
+        <div className="mt-2 sm:mt-3.5 flex items-center justify-between gap-1.5 font-mono text-[8px] sm:text-[10px] uppercase tracking-[0.08em] text-[#5B56A3]">
           <span className="truncate">{item.category}</span>
-          {!isAvailable && (
-            <>
-              <span aria-hidden="true" className="text-[#5C5675]">
-                ·
-              </span>
-              <span className="text-[#5C5675]">Unavailable</span>
-            </>
-          )}
+          <span className={`tabular-nums shrink-0 ${isAvailable ? 'text-[#5C5675]' : 'text-[#5C5675]'}`}>
+            {isAvailable ? `Stock: ${item.stock}` : 'Sold Out'}
+          </span>
         </div>
 
         <h3
@@ -105,9 +101,14 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
             </span>
             <button
               type="button"
+              disabled={reachedMaxStock}
               onClick={() => onUpdateQty(item.id, 1)}
               aria-label={`Increase quantity of ${item.name}`}
-              className="flex h-[38px] w-[38px] sm:h-[44px] sm:w-[44px] items-center justify-center rounded-r-[50px] transition-colors hover:bg-[#46418A] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B56A3] cursor-pointer"
+              className={`flex h-[38px] w-[38px] sm:h-[44px] sm:w-[44px] items-center justify-center rounded-r-[50px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B56A3] ${
+                reachedMaxStock
+                  ? 'opacity-40 cursor-not-allowed'
+                  : 'hover:bg-[#46418A] active:scale-95 cursor-pointer'
+              }`}
             >
               <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </button>

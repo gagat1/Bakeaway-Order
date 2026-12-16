@@ -268,9 +268,18 @@ export function CartDrawer({
                               </span>
                               <button
                                 type="button"
+                                disabled={
+                                  typeof entry.menu.stock === 'number' &&
+                                  entry.quantity >= entry.menu.stock
+                                }
                                 onClick={() => onUpdateQty(entry.menu.id, 1)}
                                 aria-label={`Increase ${entry.menu.name}`}
-                                className="flex h-[40px] w-[40px] items-center justify-center rounded-r-[50px] text-[#1E1B2E] transition-colors hover:text-[#5B56A3] cursor-pointer"
+                                className={`flex h-[40px] w-[40px] items-center justify-center rounded-r-[50px] transition-colors ${
+                                  typeof entry.menu.stock === 'number' &&
+                                  entry.quantity >= entry.menu.stock
+                                    ? 'text-[#5C5675]/40 cursor-not-allowed'
+                                    : 'text-[#1E1B2E] hover:text-[#5B56A3] cursor-pointer'
+                                }`}
                               >
                                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>

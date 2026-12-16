@@ -38,7 +38,7 @@ export async function fetchMenus(): Promise<FetchMenusResult> {
   try {
     const { data, error } = await supabase
       .from('menus')
-      .select('id, name, description, price, category, image_url, is_ready')
+      .select('*')
       .order('is_ready', { ascending: false })
       .order('name', { ascending: true });
 
@@ -50,15 +50,29 @@ export async function fetchMenus(): Promise<FetchMenusResult> {
       };
     }
 
-    const mapped: MenuItem[] = (data ?? []).map((row) => ({
-      id: String(row.id),
-      name: String(row.name ?? 'Untitled Item'),
-      description: String(row.description ?? ''),
-      price: Number(row.price ?? 0),
-      category: typeof row.category === 'string' && row.category.trim() ? row.category.trim() : 'Cookies',
-      image_url: typeof row.image_url === 'string' ? row.image_url : '',
-      is_ready: Boolean(row.is_ready),
-    }));
+    const mapped: MenuItem[] = (data ?? []).map((row) => {
+      const rawReady = Boolean(row.is_ready);
+      const parsedStock =
+        typeof row.stock === 'number' && Number.isFinite(row.stock)
+          ? Math.max(0, Math.floor(row.stock))
+          : rawReady
+            ? 10
+            : 0;
+
+      return {
+        id: String(row.id),
+        name: String(row.name ?? 'Untitled Item'),
+        description: String(row.description ?? ''),
+        price: Number(row.price ?? 0),
+        stock: parsedStock,
+        category:
+          typeof row.category === 'string' && row.category.trim()
+            ? row.category.trim()
+            : 'Cookies',
+        image_url: typeof row.image_url === 'string' ? row.image_url : '',
+        is_ready: rawReady && parsedStock > 0,
+      };
+    });
 
     return {
       items: sortMenusByAvailability(mapped),

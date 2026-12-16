@@ -22,6 +22,7 @@ export interface MenuItem {
   name: string;
   description: string;
   price: number;
+  stock: number;
   category: MenuCategory | string;
   image_url: string;
   image_crop?: ImageCrop;

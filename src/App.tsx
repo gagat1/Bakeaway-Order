@@ -102,10 +102,11 @@ export default function App() {
   }, [menus, searchQuery, selectedCategory]);
 
   const handleAddToCart = (menu: MenuItem) => {
-    if (!menu.is_ready) return;
+    if (!menu.is_ready || menu.stock <= 0) return;
     setCart((prev) => {
       const existing = prev.find((entry) => entry.menu.id === menu.id);
       if (existing) {
+        if (existing.quantity >= menu.stock) return prev;
         return prev.map((entry) =>
           entry.menu.id === menu.id
             ? { ...entry, quantity: entry.quantity + 1 }
@@ -119,11 +120,12 @@ export default function App() {
   const handleUpdateQty = (id: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((entry) =>
-          entry.menu.id === id
-            ? { ...entry, quantity: entry.quantity + delta }
-            : entry
-        )
+        .map((entry) => {
+          if (entry.menu.id !== id) return entry;
+          const maxStock = typeof entry.menu.stock === 'number' ? entry.menu.stock : Infinity;
+          const nextQty = Math.min(entry.quantity + delta, maxStock);
+          return { ...entry, quantity: nextQty };
+        })
         .filter((entry) => entry.quantity > 0)
     );
   };

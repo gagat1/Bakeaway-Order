@@ -16,10 +16,11 @@ export const DEMO_MENUS: MenuItem[] = [
   // Cookies
   {
     id: 'bakeaway-cookie-classic',
-    name: 'Classic Chocolate Cookie',
+    name: 'Classic Chocolate',
     description:
       'Thick, soft-baked brown butter cookie loaded with rich dark chocolate chips and crisp caramelized edges.',
-    price: 25000,
+    price: 19000,
+    stock: 12,
     category: 'Cookies',
     image_url: COOKIES_IMG,
     image_crop: { x: 0.11, y: 0.132, w: 0.23, h: 0.129 },
@@ -27,114 +28,100 @@ export const DEMO_MENUS: MenuItem[] = [
   },
   {
     id: 'bakeaway-cookie-biscoff',
-    name: 'Lotus Biscoff Cookie',
+    name: 'Lotus Biscoff',
     description:
       'Spiced speculoos cookie studded with chocolate chunks and crowned with a whole crisp Lotus Biscoff biscuit.',
-    price: 26000,
+    price: 20000,
+    stock: 10,
     category: 'Cookies',
     image_url: COOKIES_IMG,
     image_crop: { x: 0.11, y: 0.288, w: 0.23, h: 0.129 },
     is_ready: true,
   },
   {
-    id: 'bakeaway-cookie-marshmallow',
-    name: 'Marshmallow Cookie',
-    description:
-      'Gooey torched marshmallows and dark chocolate drizzle baked atop our signature chunky chocolate chip dough.',
-    price: 26000,
-    category: 'Cookies',
-    image_url: COOKIES_IMG,
-    image_crop: { x: 0.11, y: 0.443, w: 0.23, h: 0.129 },
-    is_ready: true,
-  },
-  {
     id: 'bakeaway-cookie-granola',
-    name: 'Granola Cookie',
+    name: 'Granola',
     description:
       'Toasted oat granola, roasted nuts, and dark chocolate chips for a wholesome, nutty crunch in every bite.',
-    price: 26000,
+    price: 20000,
+    stock: 8,
     category: 'Cookies',
     image_url: COOKIES_IMG,
     image_crop: { x: 0.11, y: 0.598, w: 0.23, h: 0.129 },
     is_ready: true,
   },
-  {
-    id: 'bakeaway-cookie-cadbury',
-    name: 'Choco Cadbury Cookies',
-    description:
-      'Melted Cadbury Dairy Milk chocolate squares baked right into the center of our warm chocolate chip cookie.',
-    price: 26000,
-    category: 'Cookies',
-    image_url: COOKIES_IMG,
-    image_crop: { x: 0.11, y: 0.753, w: 0.23, h: 0.129 },
-    is_ready: true,
-  },
 
   // Salt Bread
   {
-    id: 'bakeaway-saltbread-original',
-    name: 'Salt Bread Original',
+    id: 'bakeaway-saltbread-og',
+    name: 'OG Saltbread',
     description:
       'Golden crisp crust with a soft, airy buttery crumb and a delicate pinch of flaky sea salt on top.',
     price: 13000,
+    stock: 15,
     category: 'Salt Bread',
     image_url: SALTBREAD_IMG,
     image_crop: { x: 0.056, y: 0.276, w: 0.246, h: 0.192 },
     is_ready: true,
   },
   {
-    id: 'bakeaway-saltbread-ubi',
-    name: 'Salt Bread Ubi',
+    id: 'bakeaway-saltbread-parmesan-cheese',
+    name: 'Parmesan Cheese',
     description:
-      'Fluffy purple sweet potato swirl salt bread combining gentle natural sweetness with rich salted butter.',
+      'Warm savory salt bread blanketed in torched parmesan cheese and aromatic herbs.',
     price: 14000,
-    category: 'Salt Bread',
-    image_url: SALTBREAD_IMG,
-    image_crop: { x: 0.377, y: 0.276, w: 0.246, h: 0.192 },
-    is_ready: true,
-  },
-  {
-    id: 'bakeaway-saltbread-cheese',
-    name: 'Salt Bread Cheese',
-    description:
-      'Warm savory salt bread blanketed in torched melted cheese and aromatic herbs.',
-    price: 14000,
+    stock: 10,
     category: 'Salt Bread',
     image_url: SALTBREAD_IMG,
     image_crop: { x: 0.698, y: 0.276, w: 0.246, h: 0.192 },
     is_ready: true,
   },
   {
-    id: 'bakeaway-saltbread-mochi-oreo',
-    name: 'Salt Bread Mochi Oreo',
+    id: 'bakeaway-saltbread-pistachio',
+    name: 'Pistachio',
     description:
-      'Charcoal cocoa salt bread stuffed with chewy mochi and crushed Oreo cream filling, topped with sea salt.',
-    price: 17000,
+      'Cocoa-infused salt bread generously filled with roasted pistachio cream and crushed pistachio nuts.',
+    price: 18000,
+    stock: 6,
     category: 'Salt Bread',
     image_url: SALTBREAD_IMG,
-    image_crop: { x: 0.056, y: 0.582, w: 0.246, h: 0.192 },
+    image_crop: { x: 0.698, y: 0.582, w: 0.246, h: 0.192 },
     is_ready: true,
   },
   {
-    id: 'bakeaway-saltbread-choco-mochi',
-    name: 'Salt Bread Choco Mochi',
+    id: 'bakeaway-saltbread-chocolatte',
+    name: 'Chocolatte',
     description:
-      'Deep chocolate salt bread filled with stretchy mochi and finished with crunchy cocoa crumble.',
-    price: 18000,
+      'Soft chocolate salt bread with rich cocoa cream and crisp chocolate crumble.',
+    price: 16000,
+    stock: 9,
     category: 'Salt Bread',
     image_url: SALTBREAD_IMG,
     image_crop: { x: 0.377, y: 0.582, w: 0.246, h: 0.192 },
     is_ready: true,
   },
   {
-    id: 'bakeaway-saltbread-pistachio',
-    name: 'Salt Bread Pistachio',
+    id: 'bakeaway-saltbread-oreo',
+    name: 'Oreo',
     description:
-      'Cocoa-infused salt bread generously filled with roasted pistachio cream and crushed pistachio nuts.',
-    price: 18000,
+      'Charcoal cocoa salt bread stuffed with crushed Oreo cream filling and topped with flaky sea salt.',
+    price: 16000,
+    stock: 8,
     category: 'Salt Bread',
     image_url: SALTBREAD_IMG,
-    image_crop: { x: 0.698, y: 0.582, w: 0.246, h: 0.192 },
+    image_crop: { x: 0.056, y: 0.582, w: 0.246, h: 0.192 },
+    is_ready: true,
+  },
+  {
+    id: 'bakeaway-saltbread-choco-mint',
+    name: 'Choco Mint',
+    description:
+      'Rich chocolate salt bread paired with a cool, refreshing mint cream filling.',
+    price: 18000,
+    stock: 5,
+    category: 'Salt Bread',
+    image_url: SALTBREAD_IMG,
+    image_crop: { x: 0.377, y: 0.276, w: 0.246, h: 0.192 },
     is_ready: true,
   },
 
@@ -145,6 +132,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Small-batch pillowy donut generously filled and glazed with velvety dark chocolate fudge.',
     price: 12000,
+    stock: 12,
     category: 'Donuts',
     image_url: DONUTS_IMG,
     image_crop: { x: 0.44, y: 0.535, w: 0.54, h: 0.22 },
@@ -156,6 +144,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Rich chocolate cream donut lifted with a cool, refreshing garden mint finish.',
     price: 12000,
+    stock: 10,
     category: 'Donuts',
     image_url: DONUTS_IMG,
     image_crop: { x: 0.44, y: 0.535, w: 0.54, h: 0.22 },
@@ -167,6 +156,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Freshly fried milk donut topped with creamy grated cheddar cheese, sweet corn kernels, and condensed milk.',
     price: 11000,
+    stock: 14,
     category: 'Donuts',
     image_url: DONUTS_IMG,
     image_crop: { x: 0.02, y: 0.54, w: 0.58, h: 0.22 },
@@ -178,6 +168,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Soft brioche-style donut filled with silky house-made strawberry custard cream.',
     price: 11000,
+    stock: 11,
     category: 'Donuts',
     image_url: DONUTS_IMG,
     image_crop: { x: 0.44, y: 0.535, w: 0.54, h: 0.22 },
@@ -189,6 +180,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Light artisan donut coated in caramelized Biscoff spread and crisp speculoos crumbs.',
     price: 10000,
+    stock: 9,
     category: 'Donuts',
     image_url: DONUTS_IMG,
     image_crop: { x: 0.02, y: 0.54, w: 0.58, h: 0.22 },
@@ -200,6 +192,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Classic cloud-soft donut generously dusted in sweet creamy milk powder.',
     price: 10000,
+    stock: 15,
     category: 'Donuts',
     image_url: DONUTS_IMG,
     image_crop: { x: 0.02, y: 0.54, w: 0.58, h: 0.22 },
@@ -213,6 +206,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Creamy Basque burnt cheesecake made with the finest Anchor Cream Cheese and caramelized golden top.',
     price: 30000,
+    stock: 8,
     category: 'Basque Cheesecake',
     image_url: BBC_SLICE_IMG,
     image_crop: { x: 0.22, y: 0.42, w: 0.72, h: 0.39 },
@@ -224,6 +218,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Signature Anchor cream cheese Basque cheesecake topped with luscious house-cooked blueberry compote.',
     price: 34000,
+    stock: 6,
     category: 'Basque Cheesecake',
     image_url: BBC_SLICE_IMG,
     image_crop: { x: 0.22, y: 0.42, w: 0.72, h: 0.39 },
@@ -235,6 +230,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Sharing box of 6 classic Anchor Cream Cheese Basque burnt cheesecake slices, ideal for gatherings.',
     price: 165000,
+    stock: 3,
     category: 'Basque Cheesecake',
     image_url: BBC_BOX_IMG,
     image_crop: { x: 0.22, y: 0.42, w: 0.72, h: 0.39 },
@@ -246,6 +242,7 @@ export const DEMO_MENUS: MenuItem[] = [
     description:
       'Sharing box of 6 creamy Basque burnt cheesecake slices finished with vibrant berry compote.',
     price: 175000,
+    stock: 4,
     category: 'Basque Cheesecake',
     image_url: BBC_BOX_IMG,
     image_crop: { x: 0.22, y: 0.42, w: 0.72, h: 0.39 },
