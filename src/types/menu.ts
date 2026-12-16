@@ -10,6 +10,8 @@ export type PaymentMethod = 'QRIS' | 'Cash';
 
 export type PickupDeliveryMethod = 'COD' | 'Maxim' | 'Self Pickup';
 
+export type OrderType = 'Order Today' | 'Pre-Order';
+
 export interface ImageCrop {
   x: number;
   y: number;

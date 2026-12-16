@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Calendar,
   Check,
   Copy,
   ExternalLink,
@@ -10,7 +11,7 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import { CartItem, PaymentMethod, PickupDeliveryMethod } from '../types/menu';
+import { CartItem, OrderType, PaymentMethod, PickupDeliveryMethod } from '../types/menu';
 import { formatRupiah } from '../utils/format';
 import { DishImage } from './DishImage';
 
@@ -29,6 +30,46 @@ interface CartDrawerProps {
 const PAYMENT_OPTIONS: PaymentMethod[] = ['QRIS', 'Cash'];
 const PICKUP_DELIVERY_OPTIONS: PickupDeliveryMethod[] = ['COD', 'Maxim', 'Self Pickup'];
 
+const STORE_OPEN_HOUR = 8;
+const STORE_CLOSE_HOUR = 21;
+
+function getJakartaDateInfo() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  const year = Number(get('year'));
+  const month = Number(get('month'));
+  const day = Number(get('day'));
+  const hour = Number(get('hour')) % 24;
+
+  const todayStr = `${get('year')}-${get('month')}-${get('day')}`;
+  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
+  const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+  const isStoreOpen = hour >= STORE_OPEN_HOUR && hour < STORE_CLOSE_HOUR;
+
+  return { todayStr, tomorrowStr, isStoreOpen };
+}
+
+function formatReadableDate(dateStr: string): string {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 export function CartDrawer({
   isOpen,
   items,
@@ -37,10 +78,17 @@ export function CartDrawer({
   onRemoveItem,
   onClearCart,
 }: CartDrawerProps) {
+  const { todayStr, tomorrowStr, isStoreOpen } = getJakartaDateInfo();
+
   const [customerName, setCustomerName] = useState('');
+  const [orderType, setOrderType] = useState<OrderType>(() =>
+    isStoreOpen ? 'Order Today' : 'Pre-Order'
+  );
+  const [preOrderDate, setPreOrderDate] = useState<string>(tomorrowStr);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('QRIS');
   const [pickupDelivery, setPickupDelivery] = useState<PickupDeliveryMethod>('Self Pickup');
   const [nameError, setNameError] = useState<string | undefined>(undefined);
+  const [dateError, setDateError] = useState<string | undefined>(undefined);
   const [generatedOrder, setGeneratedOrder] = useState<{
     url: string;
     message: string;
@@ -77,6 +125,9 @@ export function CartDrawer({
     return null;
   }
 
+  const activeOrderType: OrderType =
+    orderType === 'Order Today' && !isStoreOpen ? 'Pre-Order' : orderType;
+
   const buildWhatsAppMessage = (): string => {
     const itemLines = items
       .map((entry, idx) => {
@@ -84,6 +135,11 @@ export function CartDrawer({
         return `${idx + 1}. ${entry.menu.name} × ${entry.quantity} — ${formatRupiah(subtotal)}`;
       })
       .join('\n');
+
+    const scheduleLabel =
+      activeOrderType === 'Order Today'
+        ? `Order Today (${formatReadableDate(todayStr)})`
+        : `Pre-Order (${formatReadableDate(preOrderDate)})`;
 
     return [
       'NEW ORDER — BAKEAWAY CAKE',
@@ -96,6 +152,7 @@ export function CartDrawer({
       '',
       'Customer Details:',
       `•  Name: ${customerName.trim()}`,
+      `•  Order: ${scheduleLabel}`,
       `•  Payment: ${paymentMethod}`,
       `•  Pickup/Delivery: ${pickupDelivery}`,
       '',
@@ -112,7 +169,13 @@ export function CartDrawer({
       return;
     }
 
+    if (activeOrderType === 'Pre-Order' && (!preOrderDate || preOrderDate < tomorrowStr)) {
+      setDateError('Please select a valid pre-order date (starting tomorrow).');
+      return;
+    }
+
     setNameError(undefined);
+    setDateError(undefined);
     const message = buildWhatsAppMessage();
     const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
     setGeneratedOrder({ url, message });
@@ -331,6 +394,97 @@ export function CartDrawer({
                       />
                       {nameError && (
                         <p className="mt-1 text-xs font-medium text-[#6B2E78]">{nameError}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="block text-xs font-semibold text-[#1E1B2E]">
+                          Order Schedule <span className="text-[#6B2E78]">*</span>
+                        </span>
+                        <span className="font-mono text-[10px] text-[#5C5675]">
+                          {isStoreOpen ? 'Open (08:00–21:00)' : 'Closed (08:00–21:00)'}
+                        </span>
+                      </div>
+                      <div
+                        className="mt-1.5 grid grid-cols-2 gap-2.5"
+                        role="radiogroup"
+                        aria-label="Order Schedule"
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          disabled={!isStoreOpen}
+                          aria-checked={activeOrderType === 'Order Today'}
+                          onClick={() => {
+                            if (!isStoreOpen) return;
+                            setOrderType('Order Today');
+                            setDateError(undefined);
+                          }}
+                          className={`min-h-[44px] rounded-[50px] border px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                            !isStoreOpen
+                              ? 'border-[#1E1B2E]/10 bg-white/60 text-[#5C5675]/60 cursor-not-allowed'
+                              : activeOrderType === 'Order Today'
+                                ? 'border-[#5B56A3] bg-[#5B56A3] text-white cursor-pointer'
+                                : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3] cursor-pointer'
+                          }`}
+                        >
+                          Order Today
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={activeOrderType === 'Pre-Order'}
+                          onClick={() => {
+                            setOrderType('Pre-Order');
+                            if (!preOrderDate || preOrderDate < tomorrowStr) {
+                              setPreOrderDate(tomorrowStr);
+                            }
+                            setDateError(undefined);
+                          }}
+                          className={`min-h-[44px] rounded-[50px] border px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                            activeOrderType === 'Pre-Order'
+                              ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
+                              : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
+                          }`}
+                        >
+                          Pre-Order
+                        </button>
+                      </div>
+
+                      {activeOrderType === 'Order Today' ? (
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#5C5675]">
+                          <Calendar className="h-3.5 w-3.5 text-[#5B56A3]" aria-hidden="true" />
+                          <span>Today, {formatReadableDate(todayStr)}</span>
+                        </p>
+                      ) : (
+                        <div className="mt-2.5">
+                          <label
+                            htmlFor="preorder-date"
+                            className="block text-xs font-semibold text-[#1E1B2E]"
+                          >
+                            Pre-Order Date <span className="text-[#6B2E78]">*</span>
+                          </label>
+                          <input
+                            id="preorder-date"
+                            type="date"
+                            required
+                            min={tomorrowStr}
+                            value={preOrderDate}
+                            onChange={(e) => {
+                              setPreOrderDate(e.target.value);
+                              if (dateError) setDateError(undefined);
+                            }}
+                            className={`mt-1.5 min-h-[44px] w-full rounded-[50px] border bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] focus:outline-none ${
+                              dateError
+                                ? 'border-[#6B2E78] ring-1 ring-[#6B2E78]'
+                                : 'border-[#5B56A3]/20 focus:border-[#5B56A3]'
+                            }`}
+                          />
+                          {dateError && (
+                            <p className="mt-1 text-xs font-medium text-[#6B2E78]">{dateError}</p>
+                          )}
+                        </div>
                       )}
                     </div>
 
