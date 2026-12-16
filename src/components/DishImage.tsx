@@ -120,22 +120,22 @@ export function DishImage({
   if (showFallback) {
     return (
       <div
-        className={`relative flex flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#F8F6FC] via-[#EFEBF8] to-[#E2DBF3] text-center ${
+        className={`relative flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#FAF8FE] via-[#F3EFFA] to-[#E7DFF7] text-center ${
           !isReady ? 'grayscale opacity-65' : ''
         } ${className}`}
         role="img"
         aria-label={alt}
       >
-        <div className="flex flex-col items-center gap-2 px-3">
+        <div className="flex flex-col items-center gap-2 sm:gap-2.5 px-3">
           <div
-            className={`flex items-center justify-center rounded-full border border-[#5B56A3]/20 bg-white/90 ${
+            className={`flex items-center justify-center rounded-full border border-[#5B56A3]/12 bg-white/95 shadow-[0_2px_10px_rgba(91,86,163,0.06)] ${
               compact ? 'h-9 w-9' : 'h-12 w-12 sm:h-16 sm:w-16'
             }`}
           >
             <CategoryEmblem category={category} compact={compact} />
           </div>
           {!compact && (
-            <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.08em] text-[#5C5675]">
+            <span className="font-mono text-[8px] sm:text-[10px] uppercase tracking-[0.14em] text-[#5C5675]">
               {category}
             </span>
           )}
