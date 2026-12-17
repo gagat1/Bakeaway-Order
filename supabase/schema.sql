@@ -151,6 +151,16 @@ values (
 )
 on conflict (id) do nothing;
 
+-- ---------------------------------------------------------------- API access
+
+-- Newer Supabase projects no longer grant table access to the API roles
+-- automatically, so grant it here. Row level security below still decides
+-- which rows each user may read or change.
+grant usage on schema public to anon, authenticated;
+grant select on public.menus, public.categories, public.store_settings to anon, authenticated;
+grant insert, update, delete on public.menus, public.categories, public.store_settings to authenticated;
+revoke all on public.admin_users from anon, authenticated;
+
 -- ---------------------------------------------------------------- row level security
 
 alter table public.menus enable row level security;
