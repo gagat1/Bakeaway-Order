@@ -3,11 +3,11 @@ import { ArrowRight, Search, ShoppingBag, X } from 'lucide-react';
 import { CartDrawer } from './components/CartDrawer';
 import { MenuCard } from './components/MenuCard';
 import { StickyCartBar } from './components/StickyCartBar';
-import { fetchMenus } from './lib/supabase';
-import { CartItem, MenuItem } from './types/menu';
+import { DEFAULT_SETTINGS } from './data/defaults';
+import { fetchCatalog, isAvailable } from './lib/catalog';
+import { CartItem, Category, MenuItem, StoreSettings } from './types/menu';
 
 const CART_STORAGE_KEY = 'bakeawayy_cake_cart_v1';
-const DEFAULT_CATEGORIES = ['All', 'Cookies', 'Salt Bread', 'Donuts', 'Basque Cheesecake'];
 
 function loadInitialCart(): CartItem[] {
   try {
@@ -34,7 +34,7 @@ function syncCartWithMenus(cart: CartItem[], menus: MenuItem[]): CartItem[] {
   const next: CartItem[] = [];
   for (const entry of cart) {
     const fresh = byId.get(entry.menu.id);
-    if (!fresh || !fresh.is_ready || fresh.stock <= 0) continue;
+    if (!fresh || !isAvailable(fresh)) continue;
     next.push({ ...entry, menu: fresh, quantity: Math.min(entry.quantity, fresh.stock) });
   }
   return next;
@@ -42,6 +42,8 @@ function syncCartWithMenus(cart: CartItem[], menus: MenuItem[]): CartItem[] {
 
 export default function App() {
   const [menus, setMenus] = useState<MenuItem[]>([]);
+  const [menuCategories, setMenuCategories] = useState<Category[]>([]);
+  const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -51,16 +53,25 @@ export default function App() {
   useEffect(() => {
     let active = true;
     async function load() {
-      setIsLoading(true);
-      const result = await fetchMenus();
+      const result = await fetchCatalog();
       if (!active) return;
-      setMenus(result.items);
-      setCart((prev) => syncCartWithMenus(prev, result.items));
+      setMenus(result.menus);
+      setMenuCategories(result.categories);
+      setSettings(result.settings);
+      setCart((prev) => syncCartWithMenus(prev, result.menus));
       setIsLoading(false);
     }
     load();
+
+    // Pick up stock and menu changes made on the admin page when the
+    // customer comes back to this tab.
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
@@ -72,15 +83,15 @@ export default function App() {
     }
   }, [cart]);
 
+  // Only show categories that currently have menus, in the admin's order.
   const categories = useMemo(() => {
-    const present = Array.from(new Set(menus.map((m) => m.category))).filter(Boolean);
-    if (present.length === 0) return DEFAULT_CATEGORIES;
-    const ordered = DEFAULT_CATEGORIES.filter(
-      (cat) => cat === 'All' || present.includes(cat)
-    );
-    const extras = present.filter((cat) => !ordered.includes(cat));
-    return [...ordered, ...extras];
-  }, [menus]);
+    const present = new Set(menus.map((m) => m.category));
+    return ['All', ...menuCategories.map((c) => c.name).filter((name) => present.has(name))];
+  }, [menus, menuCategories]);
+
+  useEffect(() => {
+    if (!categories.includes(selectedCategory)) setSelectedCategory('All');
+  }, [categories, selectedCategory]);
 
   const cartQtyById = useMemo(() => {
     const map = new Map<string, number>();
@@ -116,7 +127,7 @@ export default function App() {
   }, [menus, searchQuery, selectedCategory]);
 
   const handleAddToCart = (menu: MenuItem) => {
-    if (!menu.is_ready || menu.stock <= 0) return;
+    if (!isAvailable(menu)) return;
     setCart((prev) => {
       const existing = prev.find((entry) => entry.menu.id === menu.id);
       if (existing) {
@@ -326,10 +337,10 @@ export default function App() {
               <div className="flex flex-col justify-between lg:col-span-6 lg:py-2">
                 <div>
                   <h2 className="font-sans text-[30px] font-normal leading-[36px] tracking-tight text-white text-balance">
-                    Buttery salt bread, chunky cookies &amp; Basque cheesecake.
+                    {settings.about_title}
                   </h2>
-                  <p className="mt-4 max-w-md text-[13px] leading-relaxed text-white/90">
-                    Freshly baked in small batches with Anchor Cream Cheese and selected ingredients. Pick your treats and send your order directly via WhatsApp.
+                  <p className="mt-4 max-w-md whitespace-pre-line text-[13px] leading-relaxed text-white/90">
+                    {settings.about_text}
                   </p>
                 </div>
 
@@ -365,6 +376,7 @@ export default function App() {
       <CartDrawer
         isOpen={isCartOpen}
         items={cart}
+        settings={settings}
         onClose={() => setIsCartOpen(false)}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
