@@ -62,6 +62,7 @@ function menuToRow(item: MenuItem) {
     image_url: item.image_url,
     image_crop: item.image_crop ?? null,
     is_ready: item.is_ready,
+    allow_preorder: Boolean(item.allow_preorder),
   };
 }
 
@@ -83,7 +84,7 @@ export async function saveMenu(item: MenuItem): Promise<void> {
 
 export async function updateMenuFields(
   id: string,
-  patch: Partial<Pick<MenuItem, 'stock' | 'is_ready' | 'price'>>
+  patch: Partial<Pick<MenuItem, 'stock' | 'is_ready' | 'price' | 'allow_preorder'>>
 ): Promise<void> {
   if (!supabase) {
     const data = readDemoData();

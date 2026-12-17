@@ -44,6 +44,7 @@ export function mapMenuRow(row: Row): MenuItem {
     image_url: typeof row.image_url === 'string' ? row.image_url : '',
     image_crop: parseImageCrop(row.image_crop),
     is_ready: rawReady,
+    allow_preorder: Boolean(row.allow_preorder),
   };
 }
 
@@ -83,9 +84,22 @@ export function mapSettingsRow(row: Row | null | undefined): StoreSettings {
   };
 }
 
-/** A menu can be ordered only when it is marked ready and has stock. */
+/** Ready to sell from stock right now. */
 export function isAvailable(item: MenuItem): boolean {
   return item.is_ready && item.stock > 0;
+}
+
+/** Can be put in the bag: in stock, or open for pre-order. */
+export function canOrder(item: MenuItem): boolean {
+  return item.is_ready && (item.stock > 0 || Boolean(item.allow_preorder));
+}
+
+export const PREORDER_MAX_QTY = 99;
+
+/** Most a customer may put in the bag for this menu. */
+export function maxOrderQty(item: MenuItem): number {
+  if (!item.is_ready) return 0;
+  return item.allow_preorder ? Math.max(item.stock, PREORDER_MAX_QTY) : item.stock;
 }
 
 export function sortCategories(categories: Category[]): Category[] {
@@ -98,7 +112,8 @@ export function sortCategories(categories: Category[]): Category[] {
 export function sortMenus(menus: MenuItem[], categories: Category[]): MenuItem[] {
   const rank = new Map(sortCategories(categories).map((c, i) => [c.name, i]));
   return [...menus].sort((a, b) => {
-    const avail = Number(isAvailable(b)) - Number(isAvailable(a));
+    const avail =
+      Number(isAvailable(b)) * 2 + Number(canOrder(b)) - (Number(isAvailable(a)) * 2 + Number(canOrder(a)));
     if (avail) return avail;
     const cat = (rank.get(a.category) ?? 999) - (rank.get(b.category) ?? 999);
     if (cat) return cat;

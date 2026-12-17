@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
+import { canOrder, maxOrderQty } from '../lib/catalog';
 import { MenuItem } from '../types/menu';
 import { formatRupiah } from '../utils/format';
 import { DishImage } from './DishImage';
@@ -11,8 +12,9 @@ interface MenuCardProps {
 }
 
 export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) {
-  const isAvailable = item.is_ready && item.stock > 0;
-  const reachedMaxStock = quantity >= item.stock;
+  const isAvailable = canOrder(item);
+  const isPreorderOnly = isAvailable && item.stock <= 0;
+  const reachedMaxStock = quantity >= maxOrderQty(item);
 
   return (
     <article
@@ -37,6 +39,13 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
               </span>
             </div>
           )}
+          {isAvailable && item.allow_preorder && (
+            <div className="absolute right-2 top-2 sm:right-3 sm:top-3">
+              <span className="rounded-[4px] bg-[#6B2E78] px-2 py-0.5 sm:px-2.5 sm:py-1 font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.08em] text-white">
+                Pre-order
+              </span>
+            </div>
+          )}
         </div>
 
         <h3
@@ -52,7 +61,11 @@ export function MenuCard({ item, quantity, onAdd, onUpdateQty }: MenuCardProps) 
             isAvailable ? 'text-[#5B56A3]' : 'text-[#5C5675]'
           }`}
         >
-          {isAvailable ? `STOCK: ${item.stock}PCS` : 'SOLD OUT'}
+          {!isAvailable
+            ? 'SOLD OUT'
+            : isPreorderOnly
+              ? 'PRE-ORDER ONLY'
+              : `STOCK: ${item.stock}PCS`}
         </p>
       </div>
 

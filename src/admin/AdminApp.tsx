@@ -2,18 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, LogOut, RotateCcw } from 'lucide-react';
 import { getAdminSession, signOut } from '../lib/adminApi';
 import { fetchCatalog } from '../lib/catalog';
+import { fetchOrders } from '../lib/orders';
 import { resetDemoData } from '../lib/demoStore';
-import { Catalog } from '../types/menu';
+import { Catalog, Order } from '../types/menu';
 import { CategoriesTab } from './CategoriesTab';
 import { LoginScreen } from './LoginScreen';
 import { MenuTab } from './MenuTab';
+import { OrdersTab } from './OrdersTab';
 import { SettingsTab } from './SettingsTab';
 import { Toast, ToastMessage, primaryButton, secondaryButton } from './ui';
 
-type Tab = 'menu' | 'categories' | 'settings';
+type Tab = 'orders' | 'menu' | 'categories' | 'settings';
 type SessionState = 'checking' | 'signed-out' | 'not-admin' | 'ready';
 
+const ORDERS_POLL_MS = 30_000;
+
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'orders', label: 'Pesanan' },
   { id: 'menu', label: 'Menu & Stok' },
   { id: 'categories', label: 'Kategori' },
   { id: 'settings', label: 'Pengaturan Toko' },
@@ -21,7 +26,10 @@ const TABS: { id: Tab; label: string }[] = [
 
 export interface AdminContext {
   catalog: Catalog;
+  orders: Order[] | null;
+  ordersError?: string;
   reload: () => Promise<void>;
+  reloadOrders: () => Promise<void>;
   notify: (text: string, kind?: ToastMessage['kind']) => void;
 }
 
@@ -30,7 +38,9 @@ export default function AdminApp() {
   const [email, setEmail] = useState('');
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState<string | undefined>();
-  const [tab, setTab] = useState<Tab>('menu');
+  const [tab, setTab] = useState<Tab>('orders');
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [ordersError, setOrdersError] = useState<string | undefined>();
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -49,6 +59,15 @@ export default function AdminApp() {
     }
   }, []);
 
+  const reloadOrders = useCallback(async () => {
+    try {
+      setOrders(await fetchOrders());
+      setOrdersError(undefined);
+    } catch (err) {
+      setOrdersError(err instanceof Error ? err.message : 'Gagal memuat pesanan.');
+    }
+  }, []);
+
   const checkSession = useCallback(async () => {
     const session = await getAdminSession();
     if (!session) {
@@ -61,8 +80,17 @@ export default function AdminApp() {
       return;
     }
     setSessionState('ready');
-    await reload();
-  }, [reload]);
+    await Promise.all([reload(), reloadOrders()]);
+  }, [reload, reloadOrders]);
+
+  // Check for new orders regularly while the admin page is open.
+  useEffect(() => {
+    if (sessionState !== 'ready') return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reloadOrders();
+    }, ORDERS_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [sessionState, reloadOrders]);
 
   useEffect(() => {
     document.title = 'Admin — Bakeawayy Cake';
@@ -101,7 +129,10 @@ export default function AdminApp() {
   }
 
   const isDemo = catalog?.mode === 'demo';
-  const context: AdminContext | null = catalog ? { catalog, reload, notify } : null;
+  const context: AdminContext | null = catalog
+    ? { catalog, orders, ordersError, reload, reloadOrders, notify }
+    : null;
+  const pendingCount = orders?.filter((o) => o.status === 'pending').length ?? 0;
 
   return (
     <div className="min-h-screen bg-[#F8F6FC] pb-16 text-[#1E1B2E]">
@@ -186,6 +217,11 @@ export default function AdminApp() {
               }`}
             >
               {t.label}
+              {t.id === 'orders' && pendingCount > 0 && (
+                <span className="ml-2 inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#6B2E78] px-1.5 text-[11px] font-semibold text-white tabular-nums">
+                  {pendingCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -209,6 +245,7 @@ export default function AdminApp() {
 
         {context && (
           <div className="mt-5">
+            {tab === 'orders' && <OrdersTab {...context} />}
             {tab === 'menu' && <MenuTab {...context} />}
             {tab === 'categories' && <CategoriesTab {...context} />}
             {tab === 'settings' && <SettingsTab {...context} />}
