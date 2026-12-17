@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_MENUS } from '../data/demoMenus';
-import { MenuItem } from '../types/menu';
+import { ImageCrop, MenuItem } from '../types/menu';
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
 const supabaseAnonKey =
@@ -11,6 +11,22 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
+
+function parseImageCrop(raw: unknown): ImageCrop | undefined {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!value || typeof value !== 'object') return undefined;
+  const { x, y, w, h } = value as Record<string, unknown>;
+  const nums = [x, y, w, h];
+  if (!nums.every((n) => typeof n === 'number' && Number.isFinite(n))) return undefined;
+  return { x: x as number, y: y as number, w: w as number, h: h as number };
+}
 
 export function sortMenusByAvailability(items: MenuItem[]): MenuItem[] {
   return [...items].sort((a, b) => {
@@ -70,6 +86,7 @@ export async function fetchMenus(): Promise<FetchMenusResult> {
             ? row.category.trim()
             : 'Cookies',
         image_url: typeof row.image_url === 'string' ? row.image_url : '',
+        image_crop: parseImageCrop(row.image_crop),
         is_ready: rawReady && parsedStock > 0,
       };
     });
