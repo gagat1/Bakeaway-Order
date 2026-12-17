@@ -11,22 +11,14 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import {
-  CartItem,
-  CustomerDetails,
-  OrderType,
-  PaymentMethod,
-  PickupDeliveryMethod,
-} from '../types/menu';
+import { CartItem, CustomerDetails, OrderType, StoreSettings } from '../types/menu';
 import { formatRupiah } from '../utils/format';
 import { DishImage } from './DishImage';
-
-// Replace with Bakeawayy Cake's WhatsApp number in international format (no '+' or spaces)
-const WHATSAPP_NUMBER = '6282147991712';
 
 interface CartDrawerProps {
   isOpen: boolean;
   items: CartItem[];
+  settings: StoreSettings;
   onClose: () => void;
   onUpdateQty: (id: string, delta: number) => void;
   onRemoveItem: (id: string) => void;
@@ -34,10 +26,6 @@ interface CartDrawerProps {
   onUpdateNote: (id: string, note: string) => void;
 }
 
-const PAYMENT_OPTIONS: PaymentMethod[] = ['QRIS', 'Cash'];
-const PICKUP_DELIVERY_OPTIONS: PickupDeliveryMethod[] = ['COD', 'Maxim', 'Self Pickup'];
-
-const DELIVERY_OPTIONS: PickupDeliveryMethod[] = ['COD', 'Maxim'];
 const CUSTOMER_STORAGE_KEY = 'bakeawayy_cake_customer_v1';
 const NOTE_MAX_LENGTH = 120;
 
@@ -63,10 +51,16 @@ function saveCustomer(details: CustomerDetails) {
   }
 }
 
-const STORE_OPEN_HOUR = 8;
-const STORE_CLOSE_HOUR = 21;
+function optionGridStyle(count: number) {
+  return { gridTemplateColumns: `repeat(${Math.min(Math.max(count, 1), 3)}, minmax(0, 1fr))` };
+}
 
-function getJakartaDateInfo() {
+function timeToMinutes(value: string): number {
+  const [h, m] = value.split(':').map(Number);
+  return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+function getJakartaDateInfo(openTime: string, closeTime: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
     year: 'numeric',
@@ -82,11 +76,13 @@ function getJakartaDateInfo() {
   const month = Number(get('month'));
   const day = Number(get('day'));
   const hour = Number(get('hour')) % 24;
+  const nowMinutes = hour * 60 + Number(get('minute'));
 
   const todayStr = `${get('year')}-${get('month')}-${get('day')}`;
   const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
   const tomorrowStr = tomorrow.toISOString().slice(0, 10);
-  const isStoreOpen = hour >= STORE_OPEN_HOUR && hour < STORE_CLOSE_HOUR;
+  const isStoreOpen =
+    nowMinutes >= timeToMinutes(openTime) && nowMinutes < timeToMinutes(closeTime);
 
   return { todayStr, tomorrowStr, isStoreOpen };
 }
@@ -106,22 +102,28 @@ function formatReadableDate(dateStr: string): string {
 export function CartDrawer({
   isOpen,
   items,
+  settings,
   onClose,
   onUpdateQty,
   onRemoveItem,
   onClearCart,
   onUpdateNote,
 }: CartDrawerProps) {
-  const { todayStr, tomorrowStr, isStoreOpen } = getJakartaDateInfo();
+  const { todayStr, tomorrowStr, isStoreOpen } = getJakartaDateInfo(
+    settings.open_time,
+    settings.close_time
+  );
+  const canOrderToday = isStoreOpen && settings.today_orders_enabled;
+  const hoursLabel = `${settings.open_time}–${settings.close_time}`;
 
   const [customerName, setCustomerName] = useState(() => loadSavedCustomer().name);
   const [address, setAddress] = useState(() => loadSavedCustomer().address);
   const [orderType, setOrderType] = useState<OrderType>(() =>
-    isStoreOpen ? 'Order Today' : 'Pre-Order'
+    canOrderToday ? 'Order Today' : 'Pre-Order'
   );
   const [preOrderDate, setPreOrderDate] = useState<string>(tomorrowStr);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('QRIS');
-  const [pickupDelivery, setPickupDelivery] = useState<PickupDeliveryMethod>('Self Pickup');
+  const [paymentChoice, setPaymentChoice] = useState('');
+  const [deliveryChoice, setDeliveryChoice] = useState('');
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [dateError, setDateError] = useState<string | undefined>(undefined);
   const [addressError, setAddressError] = useState<string | undefined>(undefined);
@@ -133,7 +135,17 @@ export function CartDrawer({
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const addressInputRef = useRef<HTMLTextAreaElement>(null);
-  const isDelivery = DELIVERY_OPTIONS.includes(pickupDelivery);
+  // Fall back to the first option when nothing is chosen yet or the admin
+  // removed the chosen option.
+  const paymentMethod = settings.payment_methods.includes(paymentChoice)
+    ? paymentChoice
+    : (settings.payment_methods[0] ?? '');
+  const selectedDelivery =
+    settings.delivery_options.find((o) => o.name === deliveryChoice) ??
+    settings.delivery_options.find((o) => !o.requires_address) ??
+    settings.delivery_options[0];
+  const pickupDelivery = selectedDelivery?.name ?? '';
+  const isDelivery = Boolean(selectedDelivery?.requires_address);
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const grandTotal = items.reduce((sum, item) => sum + item.menu.price * item.quantity, 0);
@@ -164,7 +176,7 @@ export function CartDrawer({
   }
 
   const activeOrderType: OrderType =
-    orderType === 'Order Today' && !isStoreOpen ? 'Pre-Order' : orderType;
+    orderType === 'Order Today' && !canOrderToday ? 'Pre-Order' : orderType;
 
   const buildWhatsAppMessage = (): string => {
     const itemLines = items
@@ -226,7 +238,7 @@ export function CartDrawer({
     setAddressError(undefined);
     saveCustomer({ name: customerName.trim(), address: address.trim() });
     const message = buildWhatsAppMessage();
-    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    const url = `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(message)}`;
     setGeneratedOrder({ url, message });
 
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -465,7 +477,11 @@ export function CartDrawer({
                           Order Schedule <span className="text-[#6B2E78]">*</span>
                         </span>
                         <span className="font-mono text-[10px] text-[#5C5675]">
-                          {isStoreOpen ? 'Open (08:00–21:00)' : 'Closed (08:00–21:00)'}
+                          {!settings.today_orders_enabled
+                            ? 'Pre-order only today'
+                            : isStoreOpen
+                              ? `Open (${hoursLabel})`
+                              : `Closed (${hoursLabel})`}
                         </span>
                       </div>
                       <div
@@ -476,15 +492,15 @@ export function CartDrawer({
                         <button
                           type="button"
                           role="radio"
-                          disabled={!isStoreOpen}
+                          disabled={!canOrderToday}
                           aria-checked={activeOrderType === 'Order Today'}
                           onClick={() => {
-                            if (!isStoreOpen) return;
+                            if (!canOrderToday) return;
                             setOrderType('Order Today');
                             setDateError(undefined);
                           }}
                           className={`min-h-[44px] rounded-[50px] border px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
-                            !isStoreOpen
+                            !canOrderToday
                               ? 'border-[#1E1B2E]/10 bg-white/60 text-[#5C5675]/60 cursor-not-allowed'
                               : activeOrderType === 'Order Today'
                                 ? 'border-[#5B56A3] bg-[#5B56A3] text-white cursor-pointer'
@@ -555,11 +571,12 @@ export function CartDrawer({
                         Payment <span className="text-[#6B2E78]">*</span>
                       </span>
                       <div
-                        className="mt-1.5 grid grid-cols-2 gap-2.5"
+                        className="mt-1.5 grid gap-2.5"
+                        style={optionGridStyle(settings.payment_methods.length)}
                         role="radiogroup"
                         aria-label="Payment Method"
                       >
-                        {PAYMENT_OPTIONS.map((option) => {
+                        {settings.payment_methods.map((option) => {
                           const active = paymentMethod === option;
                           return (
                             <button
@@ -567,7 +584,7 @@ export function CartDrawer({
                               type="button"
                               role="radio"
                               aria-checked={active}
-                              onClick={() => setPaymentMethod(option)}
+                              onClick={() => setPaymentChoice(option)}
                               className={`min-h-[44px] rounded-[50px] border px-4 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                                 active
                                   ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
@@ -586,11 +603,12 @@ export function CartDrawer({
                         Pickup/Delivery <span className="text-[#6B2E78]">*</span>
                       </span>
                       <div
-                        className="mt-1.5 grid grid-cols-3 gap-2"
+                        className="mt-1.5 grid gap-2"
+                        style={optionGridStyle(settings.delivery_options.length)}
                         role="radiogroup"
                         aria-label="Pickup or Delivery Method"
                       >
-                        {PICKUP_DELIVERY_OPTIONS.map((option) => {
+                        {settings.delivery_options.map(({ name: option }) => {
                           const active = pickupDelivery === option;
                           return (
                             <button
@@ -599,7 +617,7 @@ export function CartDrawer({
                               role="radio"
                               aria-checked={active}
                               onClick={() => {
-                                setPickupDelivery(option);
+                                setDeliveryChoice(option);
                                 setAddressError(undefined);
                               }}
                               className={`min-h-[44px] rounded-[50px] border px-2.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${

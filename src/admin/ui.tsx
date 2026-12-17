@@ -1,0 +1,106 @@
+import { ReactNode } from 'react';
+
+// Shared building blocks so the admin page matches the storefront styling.
+
+export const inputClass =
+  'min-h-[44px] w-full rounded-[50px] border border-[#5B56A3]/20 bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none disabled:opacity-60';
+
+export const textareaClass =
+  'w-full resize-none rounded-[20px] border border-[#5B56A3]/20 bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none';
+
+export const primaryButton =
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer';
+
+export const secondaryButton =
+  'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[50px] border border-[#5B56A3]/25 bg-white px-4 py-2 text-xs font-medium text-[#1E1B2E] transition-colors hover:border-[#5B56A3] hover:text-[#5B56A3] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer';
+
+export const dangerButton =
+  'inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[50px] border border-[#6B2E78]/30 bg-white px-4 py-2 text-xs font-medium text-[#6B2E78] transition-colors hover:bg-[#6B2E78] hover:text-white disabled:opacity-50 cursor-pointer';
+
+export const iconButton =
+  'flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-[#5C5675] transition-colors hover:bg-white hover:text-[#5B56A3] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer';
+
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#5B56A3]">
+      {children}
+    </span>
+  );
+}
+
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  required,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={htmlFor} className="block text-xs font-semibold text-[#1E1B2E]">
+        {label} {required && <span className="text-[#6B2E78]">*</span>}
+      </label>
+      <div className="mt-1.5">{children}</div>
+      {hint && <p className="mt-1 text-xs text-[#5C5675]">{hint}</p>}
+    </div>
+  );
+}
+
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors disabled:opacity-50 cursor-pointer ${
+        checked ? 'bg-[#5B56A3]' : 'bg-[#1E1B2E]/20'
+      }`}
+    >
+      <span
+        className={`inline-block h-[20px] w-[20px] rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-[23px]' : 'translate-x-[3px]'
+        }`}
+      />
+    </button>
+  );
+}
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+  kind: 'success' | 'error';
+}
+
+export function Toast({ toast }: { toast: ToastMessage | null }) {
+  if (!toast) return null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`fixed bottom-4 left-1/2 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-[18px] px-5 py-3 text-sm font-medium text-white shadow-lg ${
+        toast.kind === 'error' ? 'bg-[#6B2E78]' : 'bg-[#363173]'
+      }`}
+    >
+      {toast.text}
+    </div>
+  );
+}
