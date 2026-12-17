@@ -23,8 +23,9 @@ Other scripts: `bun run build` (production build to `dist/`), `bun run lint`
 
 ## Admin page
 
-Open `/admin` (e.g. http://localhost:3000/admin). If your host does not send
-unknown paths to `index.html`, use `/#admin` instead.
+Open `/admin` (e.g. http://localhost:3000/admin). On Vercel, `vercel.json`
+routes `/admin` to the app. On other hosts that do not send unknown paths to
+`index.html`, use `/#admin` instead.
 
 The admin page manages everything the storefront shows, and both read the same
 data, so changes appear in the store on the next page load (or when a customer
@@ -76,6 +77,19 @@ login in demo mode. "Reset demo" restores the original menu.
 Access rules: anyone can read the menu, categories and store settings (that is
 what the storefront needs); only admins can change them or upload photos. The
 anon key in `.env` is meant to be public.
+
+## Deploying to Vercel
+
+1. Merge the work into `main` on GitHub.
+2. In Vercel: Add New → Project → import this repository. The Vite preset is
+   detected automatically; keep the default build settings.
+3. Under Environment Variables add `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_ANON_KEY` (same values as `.env`), then Deploy.
+4. The store is at `https://<project>.vercel.app` and the admin page at
+   `https://<project>.vercel.app/admin`. Every push to `main` redeploys.
+
+Changing an environment variable later needs a redeploy (Deployments → ⋯ →
+Redeploy), because Vite bakes them in at build time.
 
 ## Ordering flow
 
