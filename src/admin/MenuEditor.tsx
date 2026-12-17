@@ -42,6 +42,7 @@ export function MenuEditor({
         category: defaultCategory ?? categories[0]?.name ?? '',
         image_url: '',
         is_ready: true,
+        allow_preorder: false,
       }
   );
   const [priceText, setPriceText] = useState(item ? String(item.price) : '');
@@ -302,6 +303,20 @@ export function MenuEditor({
                   checked={draft.is_ready}
                   label="Dijual"
                   onChange={(next) => set('is_ready', next)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[18px] bg-[#EFEBF8] px-4 py-3">
+                <div>
+                  <p className="text-xs font-semibold text-[#1E1B2E]">Bisa pre-order</p>
+                  <p className="text-xs text-[#5C5675]">
+                    Saat stok habis, pelanggan tetap bisa memesan menu ini sebagai pre-order.
+                  </p>
+                </div>
+                <Toggle
+                  checked={Boolean(draft.allow_preorder)}
+                  label="Bisa pre-order"
+                  onChange={(next) => set('allow_preorder', next)}
                 />
               </div>
 

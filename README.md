@@ -31,9 +31,16 @@ The admin page manages everything the storefront shows, and both read the same
 data, so changes appear in the store on the next page load (or when a customer
 returns to the tab):
 
+- **Pesanan** – every order a customer sends is saved here as *Menunggu*
+  (pending) with an order ID (e.g. `BK-482913`) that also appears in the
+  WhatsApp message. *Terima* takes the quantities out of stock, *Tolak*
+  rejects, *Tandai selesai* completes, and *Batalkan* on an accepted order puts
+  the stock back. New orders are checked every 30 seconds.
 - **Menu & Stok** – add, edit and delete menus, upload photos, change price,
-  quick +/- stock buttons, and the "Dijual" switch (off = shown as Sold Out).
-  Filters for sold-out and low-stock items.
+  quick +/- stock buttons, the "Dijual" switch (off = shown as Sold Out) and
+  the "Bisa pre-order" switch (when stock runs out the menu shows PRE-ORDER
+  and can still be ordered as a pre-order). Filters for sold-out and low-stock
+  items.
 - **Kategori** – add, rename (menus move along), reorder and delete categories.
   The order here is the order of the category tabs in the store.
 - **Pengaturan Toko** – WhatsApp number that receives orders, opening hours
@@ -52,9 +59,11 @@ login in demo mode. "Reset demo" restores the original menu.
 
 1. Create a Supabase project.
 2. Open the SQL editor and run `supabase/schema.sql`. It creates the tables
-   (`menus`, `categories`, `store_settings`, `admin_users`), the access rules,
-   and the `menu-images` storage bucket for photos, and seeds the current menu.
-   It is safe to run again; existing data is kept.
+   (`menus`, `categories`, `store_settings`, `orders`, `admin_users`), the
+   order functions, the access rules, and the `menu-images` storage bucket for
+   photos, and seeds the current menu. It is safe to run again; existing data
+   is kept. Run it again whenever this file changes (e.g. after pulling a new
+   version) **before** deploying the new code.
 3. Copy `.env.example` to `.env` and fill in:
 
    ```
@@ -75,8 +84,12 @@ login in demo mode. "Reset demo" restores the original menu.
    only users in `admin_users` can write.
 
 Access rules: anyone can read the menu, categories and store settings (that is
-what the storefront needs); only admins can change them or upload photos. The
-anon key in `.env` is meant to be public.
+what the storefront needs); only admins can change them, upload photos, or see
+orders. Customers save orders only through the `place_order` function, which
+takes prices and stock from the menu table, so a tampered request cannot change
+prices. Stock changes happen inside `update_order_status`, atomically. The
+publishable/anon key in `.env` is meant to be public; never use a secret or
+`service_role` key there.
 
 ## Deploying to Vercel
 
@@ -98,6 +111,11 @@ Redeploy), because Vite bakes them in at build time.
   customers can only pre-order from tomorrow.
 - Payment and pickup/delivery options come from the admin page; options marked
   "Perlu alamat" require a delivery address.
+- Tapping "Order via WhatsApp" saves the order first, then opens WhatsApp with
+  the order ID. Tapping again with the same bag reuses the same order. If the
+  server cannot be reached, WhatsApp still opens (without an order ID).
+- Items bought beyond their stock (only possible for "Bisa pre-order" menus)
+  make the whole order a pre-order.
 - Each item can carry an optional note (e.g. gift box).
 - Name and address are remembered in the browser for the next order.
 - Saved carts are refreshed against the latest menu (price, stock, sold out)
@@ -109,6 +127,7 @@ Redeploy), because Vite bakes them in at build time.
 - `src/admin/` – admin page (loaded only on `/admin`)
 - `src/lib/catalog.ts` – loads menus, categories and settings for both pages
 - `src/lib/adminApi.ts` – admin login and every save/delete action
+- `src/lib/orders.ts` – saving orders and changing their status
 - `src/lib/demoStore.ts` – demo-mode storage
 - `src/data/` – default menu and settings
 - `supabase/schema.sql` – database tables, access rules and seed data

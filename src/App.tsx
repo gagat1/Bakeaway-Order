@@ -4,7 +4,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { MenuCard } from './components/MenuCard';
 import { StickyCartBar } from './components/StickyCartBar';
 import { DEFAULT_SETTINGS } from './data/defaults';
-import { fetchCatalog, isAvailable } from './lib/catalog';
+import { canOrder, fetchCatalog, maxOrderQty } from './lib/catalog';
 import { CartItem, Category, MenuItem, StoreSettings } from './types/menu';
 
 const CART_STORAGE_KEY = 'bakeawayy_cake_cart_v1';
@@ -34,8 +34,8 @@ function syncCartWithMenus(cart: CartItem[], menus: MenuItem[]): CartItem[] {
   const next: CartItem[] = [];
   for (const entry of cart) {
     const fresh = byId.get(entry.menu.id);
-    if (!fresh || !isAvailable(fresh)) continue;
-    next.push({ ...entry, menu: fresh, quantity: Math.min(entry.quantity, fresh.stock) });
+    if (!fresh || !canOrder(fresh)) continue;
+    next.push({ ...entry, menu: fresh, quantity: Math.min(entry.quantity, maxOrderQty(fresh)) });
   }
   return next;
 }
@@ -127,11 +127,11 @@ export default function App() {
   }, [menus, searchQuery, selectedCategory]);
 
   const handleAddToCart = (menu: MenuItem) => {
-    if (!isAvailable(menu)) return;
+    if (!canOrder(menu)) return;
     setCart((prev) => {
       const existing = prev.find((entry) => entry.menu.id === menu.id);
       if (existing) {
-        if (existing.quantity >= menu.stock) return prev;
+        if (existing.quantity >= maxOrderQty(menu)) return prev;
         return prev.map((entry) =>
           entry.menu.id === menu.id
             ? { ...entry, quantity: entry.quantity + 1 }
@@ -147,8 +147,7 @@ export default function App() {
       prev
         .map((entry) => {
           if (entry.menu.id !== id) return entry;
-          const maxStock = typeof entry.menu.stock === 'number' ? entry.menu.stock : Infinity;
-          const nextQty = Math.min(entry.quantity + delta, maxStock);
+          const nextQty = Math.min(entry.quantity + delta, maxOrderQty(entry.menu));
           return { ...entry, quantity: nextQty };
         })
         .filter((entry) => entry.quantity > 0)

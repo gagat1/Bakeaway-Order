@@ -61,12 +61,19 @@ export function MenuTab({ catalog, reload, notify }: AdminContext) {
   const patchLocal = (id: string, patch: Partial<MenuItem>) =>
     setMenus((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
 
-  const saveField = async (item: MenuItem, patch: Partial<Pick<MenuItem, 'stock' | 'is_ready'>>) => {
+  const saveField = async (
+    item: MenuItem,
+    patch: Partial<Pick<MenuItem, 'stock' | 'is_ready' | 'allow_preorder'>>
+  ) => {
     try {
       await updateMenuFields(item.id, patch);
       notify(`${item.name} disimpan.`);
     } catch (err) {
-      patchLocal(item.id, { stock: item.stock, is_ready: item.is_ready });
+      patchLocal(item.id, {
+        stock: item.stock,
+        is_ready: item.is_ready,
+        allow_preorder: item.allow_preorder,
+      });
       notify(err instanceof Error ? err.message : 'Gagal menyimpan.', 'error');
     }
   };
@@ -181,7 +188,7 @@ function MenuRow({
 }: {
   item: MenuItem;
   onLocalChange: (patch: Partial<MenuItem>) => void;
-  onSave: (patch: Partial<Pick<MenuItem, 'stock' | 'is_ready'>>) => void;
+  onSave: (patch: Partial<Pick<MenuItem, 'stock' | 'is_ready' | 'allow_preorder'>>) => void;
   onEdit: () => void;
 }) {
   const [draftStock, setDraftStock] = useState(String(item.stock));
@@ -290,23 +297,40 @@ function MenuRow({
             </button>
           </div>
           {!available && (
-            <span className="rounded-[4px] bg-[#1E1B2E] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-white">
-              Habis
+            <span
+              className={`rounded-[4px] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-white ${
+                item.is_ready && item.allow_preorder ? 'bg-[#6B2E78]' : 'bg-[#1E1B2E]'
+              }`}
+            >
+              {item.is_ready && item.allow_preorder ? 'Pre-order' : 'Habis'}
             </span>
           )}
         </div>
 
-        <label className="flex items-center gap-2 text-xs font-medium text-[#1E1B2E]">
-          <span>Dijual</span>
-          <Toggle
-            checked={item.is_ready}
-            label={`Tampilkan ${item.name} sebagai tersedia`}
-            onChange={(next) => {
-              onLocalChange({ is_ready: next });
-              onSave({ is_ready: next });
-            }}
-          />
-        </label>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2 text-xs font-medium text-[#1E1B2E]">
+            <span>Bisa pre-order</span>
+            <Toggle
+              checked={Boolean(item.allow_preorder)}
+              label={`${item.name} bisa pre-order`}
+              onChange={(next) => {
+                onLocalChange({ allow_preorder: next });
+                onSave({ allow_preorder: next });
+              }}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#1E1B2E]">
+            <span>Dijual</span>
+            <Toggle
+              checked={item.is_ready}
+              label={`Tampilkan ${item.name} sebagai tersedia`}
+              onChange={(next) => {
+                onLocalChange({ is_ready: next });
+                onSave({ is_ready: next });
+              }}
+            />
+          </label>
+        </div>
       </div>
     </li>
   );

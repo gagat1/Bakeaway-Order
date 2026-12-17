@@ -20,6 +20,8 @@ export interface MenuItem {
   image_url: string;
   image_crop?: ImageCrop;
   is_ready: boolean;
+  /** When true, customers can still pre-order this menu after stock runs out. */
+  allow_preorder?: boolean;
 }
 
 export interface CartItem {
@@ -66,4 +68,43 @@ export interface Catalog {
   settings: StoreSettings;
   mode: DataMode;
   errorMessage?: string;
+}
+
+export type OrderStatus = 'pending' | 'accepted' | 'completed' | 'cancelled';
+
+export interface OrderItem {
+  menu_id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  note: string;
+  /** Stock actually taken when the order was accepted (returned on cancel). */
+  deducted?: number;
+}
+
+export interface Order {
+  id: string;
+  code: string;
+  created_at: string;
+  customer_name: string;
+  address: string;
+  order_type: OrderType;
+  /** YYYY-MM-DD: today for "Order Today", the chosen date for a pre-order. */
+  order_date: string;
+  payment_method: string;
+  delivery_method: string;
+  items: OrderItem[];
+  total: number;
+  status: OrderStatus;
+  status_changed_at?: string | null;
+}
+
+export interface NewOrder {
+  customer_name: string;
+  address: string;
+  order_type: OrderType;
+  order_date: string;
+  payment_method: string;
+  delivery_method: string;
+  items: { menu_id: string; quantity: number; note: string }[];
 }

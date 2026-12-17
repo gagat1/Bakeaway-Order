@@ -11,6 +11,8 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
+import { maxOrderQty } from '../lib/catalog';
+import { OrderValidationError, placeOrder } from '../lib/orders';
 import { CartItem, CustomerDetails, OrderType, StoreSettings } from '../types/menu';
 import { formatRupiah } from '../utils/format';
 import { DishImage } from './DishImage';
@@ -113,7 +115,9 @@ export function CartDrawer({
     settings.open_time,
     settings.close_time
   );
-  const canOrderToday = isStoreOpen && settings.today_orders_enabled;
+  // Items ordered beyond their stock can only be pre-ordered.
+  const needsPreorder = items.some((entry) => entry.quantity > entry.menu.stock);
+  const canOrderToday = isStoreOpen && settings.today_orders_enabled && !needsPreorder;
   const hoursLabel = `${settings.open_time}–${settings.close_time}`;
 
   const [customerName, setCustomerName] = useState(() => loadSavedCustomer().name);
@@ -130,7 +134,12 @@ export function CartDrawer({
   const [generatedOrder, setGeneratedOrder] = useState<{
     url: string;
     message: string;
+    code?: string;
   } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | undefined>(undefined);
+  // The last saved order, so tapping the button again does not save a duplicate.
+  const [savedOrder, setSavedOrder] = useState<{ signature: string; code: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -178,7 +187,7 @@ export function CartDrawer({
   const activeOrderType: OrderType =
     orderType === 'Order Today' && !canOrderToday ? 'Pre-Order' : orderType;
 
-  const buildWhatsAppMessage = (): string => {
+  const buildWhatsAppMessage = (orderCode?: string): string => {
     const itemLines = items
       .map((entry, idx) => {
         const subtotal = entry.menu.price * entry.quantity;
@@ -195,6 +204,7 @@ export function CartDrawer({
 
     return [
       'NEW ORDER — BAKEAWAY CAKE',
+      ...(orderCode ? [`Order ID: ${orderCode}`] : []),
       '',
       'Menu Ordered:',
       itemLines,
@@ -213,8 +223,9 @@ export function CartDrawer({
     ].join('\n');
   };
 
-  const handleCheckout = (event: React.FormEvent) => {
+  const handleCheckout = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isSubmitting) return;
 
     if (!customerName.trim()) {
       setNameError('Please enter your name.');
@@ -236,12 +247,57 @@ export function CartDrawer({
     setNameError(undefined);
     setDateError(undefined);
     setAddressError(undefined);
+    setSubmitError(undefined);
     saveCustomer({ name: customerName.trim(), address: address.trim() });
-    const message = buildWhatsAppMessage();
-    const url = `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(message)}`;
-    setGeneratedOrder({ url, message });
 
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const newOrder = {
+      customer_name: customerName.trim(),
+      address: isDelivery ? address.trim() : '',
+      order_type: activeOrderType,
+      order_date: activeOrderType === 'Order Today' ? todayStr : preOrderDate,
+      payment_method: paymentMethod,
+      delivery_method: pickupDelivery,
+      items: items.map((entry) => ({
+        menu_id: entry.menu.id,
+        quantity: entry.quantity,
+        note: entry.note.trim(),
+      })),
+    };
+    const signature = JSON.stringify(newOrder);
+
+    // Open the WhatsApp tab during the tap itself; browsers block tabs opened
+    // after waiting for the network.
+    const popup = window.open('', '_blank');
+    if (popup) popup.opener = null;
+
+    let code = savedOrder?.signature === signature ? savedOrder.code : undefined;
+    if (!code) {
+      setIsSubmitting(true);
+      try {
+        const result = await placeOrder(newOrder);
+        code = result.code;
+        setSavedOrder({ signature, code });
+      } catch (err) {
+        if (err instanceof OrderValidationError) {
+          popup?.close();
+          setSubmitError(err.message);
+          setIsSubmitting(false);
+          return;
+        }
+        // Could not reach the server: still send the order through WhatsApp.
+      }
+      setIsSubmitting(false);
+    }
+
+    const message = buildWhatsAppMessage(code);
+    const url = `https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(message)}`;
+    setGeneratedOrder({ url, message, code });
+
+    if (popup) {
+      popup.location.href = url;
+    } else {
+      window.location.href = url;
+    }
   };
 
   const handleCopySummary = async () => {
@@ -361,6 +417,11 @@ export function CartDrawer({
                               </h3>
                               <p className="mt-0.5 tabular-nums text-xs text-[#5C5675]">
                                 {formatRupiah(entry.menu.price)}
+                                {entry.quantity > entry.menu.stock && (
+                                  <span className="ml-2 rounded-[4px] bg-[#6B2E78] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-white">
+                                    Pre-order
+                                  </span>
+                                )}
                               </p>
                             </div>
                             <button
@@ -392,15 +453,11 @@ export function CartDrawer({
                               </span>
                               <button
                                 type="button"
-                                disabled={
-                                  typeof entry.menu.stock === 'number' &&
-                                  entry.quantity >= entry.menu.stock
-                                }
+                                disabled={entry.quantity >= maxOrderQty(entry.menu)}
                                 onClick={() => onUpdateQty(entry.menu.id, 1)}
                                 aria-label={`Increase ${entry.menu.name}`}
                                 className={`flex h-[40px] w-[40px] items-center justify-center rounded-r-[50px] transition-colors ${
-                                  typeof entry.menu.stock === 'number' &&
-                                  entry.quantity >= entry.menu.stock
+                                  entry.quantity >= maxOrderQty(entry.menu)
                                     ? 'text-[#5C5675]/40 cursor-not-allowed'
                                     : 'text-[#1E1B2E] hover:text-[#5B56A3] cursor-pointer'
                                 }`}
@@ -477,11 +534,13 @@ export function CartDrawer({
                           Order Schedule <span className="text-[#6B2E78]">*</span>
                         </span>
                         <span className="font-mono text-[10px] text-[#5C5675]">
-                          {!settings.today_orders_enabled
-                            ? 'Pre-order only today'
-                            : isStoreOpen
-                              ? `Open (${hoursLabel})`
-                              : `Closed (${hoursLabel})`}
+                          {needsPreorder
+                            ? 'Some items are pre-order only'
+                            : !settings.today_orders_enabled
+                              ? 'Pre-order only today'
+                              : isStoreOpen
+                                ? `Open (${hoursLabel})`
+                                : `Closed (${hoursLabel})`}
                         </span>
                       </div>
                       <div
@@ -675,12 +734,19 @@ export function CartDrawer({
                       </span>
                     </div>
 
+                    {submitError && (
+                      <p role="alert" className="mt-3 text-xs font-medium text-[#6B2E78]">
+                        {submitError}
+                      </p>
+                    )}
+
                     <button
                       type="submit"
-                      className="mt-4 hidden lg:flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#46418A] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B56A3] cursor-pointer"
+                      disabled={isSubmitting}
+                      className="mt-4 hidden lg:flex disabled:opacity-70 min-h-[48px] w-full items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#46418A] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B56A3] cursor-pointer"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                      <span>Order via WhatsApp</span>
+                      <span>{isSubmitting ? 'Saving order…' : 'Order via WhatsApp'}</span>
                     </button>
                   </div>
 
@@ -689,6 +755,11 @@ export function CartDrawer({
                       <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#5B56A3]">
                         WhatsApp Order Ready
                       </p>
+                      {generatedOrder.code && (
+                        <p className="mt-1 text-sm font-semibold text-[#1E1B2E]">
+                          Order ID: <span className="font-mono">{generatedOrder.code}</span>
+                        </p>
+                      )}
                       <p className="mt-1 text-xs leading-relaxed text-[#5C5675]">
                         If WhatsApp did not open automatically, tap below or copy your order text.
                       </p>
@@ -739,12 +810,18 @@ export function CartDrawer({
 
           <div className="border-t border-[#5B56A3]/15 bg-white px-4 py-3.5 lg:hidden">
             <div className="mx-auto max-w-5xl">
+              {submitError && (
+                <p role="alert" className="mb-2 text-xs font-medium text-[#6B2E78]">
+                  {submitError}
+                </p>
+              )}
               <button
                 type="submit"
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] active:scale-[0.98] cursor-pointer"
+                disabled={isSubmitting}
+                className="disabled:opacity-70 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] active:scale-[0.98] cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Order via WhatsApp</span>
+                <span>{isSubmitting ? 'Saving order…' : 'Order via WhatsApp'}</span>
               </button>
             </div>
           </div>

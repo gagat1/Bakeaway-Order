@@ -3,7 +3,7 @@
 // trying things out. Nothing here is shared with other devices.
 import { DEMO_MENUS } from '../data/demoMenus';
 import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS } from '../data/defaults';
-import { Category, MenuItem, StoreSettings } from '../types/menu';
+import { Category, MenuItem, Order, StoreSettings } from '../types/menu';
 
 const DEMO_STORAGE_KEY = 'bakeawayy_demo_catalog_v1';
 
@@ -11,6 +11,7 @@ export interface DemoData {
   menus: MenuItem[];
   categories: Category[];
   settings: StoreSettings;
+  orders: Order[];
 }
 
 function defaults(): DemoData {
@@ -18,6 +19,7 @@ function defaults(): DemoData {
     menus: DEMO_MENUS,
     categories: DEFAULT_CATEGORIES,
     settings: DEFAULT_SETTINGS,
+    orders: [] as Order[],
   });
 }
 
@@ -31,6 +33,7 @@ export function readDemoData(): DemoData {
       menus: Array.isArray(parsed.menus) ? parsed.menus : base.menus,
       categories: Array.isArray(parsed.categories) ? parsed.categories : base.categories,
       settings: { ...base.settings, ...(parsed.settings ?? {}) },
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
     };
   } catch {
     return defaults();

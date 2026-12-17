@@ -74,6 +74,9 @@ create table if not exists public.menus (
   updated_at  timestamptz not null default now()
 );
 
+-- Added later: lets customers pre-order a menu after its stock runs out.
+alter table public.menus add column if not exists allow_preorder boolean not null default false;
+
 -- Every category used by a menu must exist before the foreign key is added.
 insert into public.categories (name, sort_order)
 select distinct category, 100 from public.menus
@@ -151,6 +154,199 @@ values (
 )
 on conflict (id) do nothing;
 
+-- ---------------------------------------------------------------- orders
+
+-- Customers never write this table directly: place_order() below checks the
+-- bag against the menu (prices, stock, pre-order) and saves a pending order.
+-- Admins accept / complete / cancel with update_order_status(), which takes
+-- stock on accept and returns it when an accepted order is cancelled.
+create table if not exists public.orders (
+  id                uuid primary key default gen_random_uuid(),
+  code              text not null unique,
+  created_at        timestamptz not null default now(),
+  customer_name     text not null,
+  address           text not null default '',
+  order_type        text not null check (order_type in ('Order Today', 'Pre-Order')),
+  order_date        date not null,
+  payment_method    text not null default '',
+  delivery_method   text not null default '',
+  items             jsonb not null,
+  total             integer not null check (total >= 0),
+  status            text not null default 'pending'
+                    check (status in ('pending', 'accepted', 'completed', 'cancelled')),
+  status_changed_at timestamptz
+);
+
+create index if not exists orders_created_at_idx on public.orders (created_at desc);
+
+create or replace function public.place_order(payload jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name  text := trim(coalesce(payload->>'customer_name', ''));
+  v_type  text := coalesce(payload->>'order_type', '');
+  v_date  date;
+  v_items jsonb := '[]'::jsonb;
+  v_total integer := 0;
+  v_line  jsonb;
+  v_menu  public.menus%rowtype;
+  v_qty   integer;
+  v_code  text;
+  v_id    uuid;
+begin
+  if v_name = '' then
+    raise exception 'Please enter your name.';
+  end if;
+  if v_type not in ('Order Today', 'Pre-Order') then
+    raise exception 'Invalid order type.';
+  end if;
+  begin
+    v_date := (payload->>'order_date')::date;
+  exception when others then
+    raise exception 'Invalid order date.';
+  end;
+  if v_date is null then
+    raise exception 'Invalid order date.';
+  end if;
+  if jsonb_typeof(payload->'items') is distinct from 'array'
+     or jsonb_array_length(payload->'items') = 0 then
+    raise exception 'Your order bag is empty.';
+  end if;
+  if jsonb_array_length(payload->'items') > 50 then
+    raise exception 'Too many items in one order.';
+  end if;
+
+  for v_line in select * from jsonb_array_elements(payload->'items') loop
+    select * into v_menu from public.menus where id = v_line->>'menu_id';
+    if not found then
+      raise exception 'An item in your bag is no longer on the menu.';
+    end if;
+    begin
+      v_qty := (v_line->>'quantity')::integer;
+    exception when others then
+      v_qty := 0;
+    end;
+    if v_qty is null or v_qty < 1 or v_qty > 99 then
+      raise exception 'Invalid quantity for %.', v_menu.name;
+    end if;
+    if not v_menu.is_ready then
+      raise exception '% is not available right now.', v_menu.name;
+    end if;
+    if v_qty > v_menu.stock then
+      if not v_menu.allow_preorder and v_menu.stock <= 0 then
+        raise exception '% is sold out.', v_menu.name;
+      elsif not v_menu.allow_preorder then
+        raise exception 'Only % left for %.', v_menu.stock, v_menu.name;
+      elsif v_type = 'Order Today' then
+        raise exception '% is available for pre-order only.', v_menu.name;
+      end if;
+    end if;
+
+    v_items := v_items || jsonb_build_array(jsonb_build_object(
+      'menu_id', v_menu.id,
+      'name', v_menu.name,
+      'price', v_menu.price,
+      'quantity', v_qty,
+      'note', left(trim(coalesce(v_line->>'note', '')), 120)
+    ));
+    v_total := v_total + v_menu.price * v_qty;
+  end loop;
+
+  loop
+    v_code := 'BK-' || lpad(floor(random() * 1000000)::integer::text, 6, '0');
+    exit when not exists (select 1 from public.orders where code = v_code);
+  end loop;
+
+  insert into public.orders
+    (code, customer_name, address, order_type, order_date,
+     payment_method, delivery_method, items, total)
+  values
+    (v_code, left(v_name, 80), left(trim(coalesce(payload->>'address', '')), 300),
+     v_type, v_date,
+     left(coalesce(payload->>'payment_method', ''), 40),
+     left(coalesce(payload->>'delivery_method', ''), 40),
+     v_items, v_total)
+  returning id into v_id;
+
+  return jsonb_build_object('id', v_id, 'code', v_code, 'total', v_total);
+end;
+$$;
+
+create or replace function public.update_order_status(p_order_id uuid, p_status text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_items jsonb := '[]'::jsonb;
+  v_item  jsonb;
+  v_menu  public.menus%rowtype;
+  v_qty   integer;
+  v_take  integer;
+begin
+  if not public.is_admin() then
+    raise exception 'Hanya admin yang bisa mengubah pesanan.';
+  end if;
+
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found then
+    raise exception 'Pesanan tidak ditemukan.';
+  end if;
+
+  if v_order.status = 'pending' and p_status = 'accepted' then
+    -- Take stock for every line; pre-order menus take what is left.
+    for v_item in select * from jsonb_array_elements(v_order.items) loop
+      v_qty := (v_item->>'quantity')::integer;
+      select * into v_menu from public.menus where id = v_item->>'menu_id' for update;
+      if not found then
+        v_take := 0;
+      elsif v_menu.stock >= v_qty then
+        v_take := v_qty;
+      elsif v_menu.allow_preorder then
+        v_take := v_menu.stock;
+      else
+        raise exception 'Stok % tidak cukup: sisa %, dipesan %.', v_menu.name, v_menu.stock, v_qty;
+      end if;
+      if v_take > 0 then
+        update public.menus set stock = stock - v_take where id = v_menu.id;
+      end if;
+      v_items := v_items || jsonb_build_array(v_item || jsonb_build_object('deducted', v_take));
+    end loop;
+  elsif v_order.status = 'accepted' and p_status = 'cancelled' then
+    -- Put back exactly what was taken.
+    for v_item in select * from jsonb_array_elements(v_order.items) loop
+      v_take := coalesce((v_item->>'deducted')::integer, 0);
+      if v_take > 0 then
+        update public.menus set stock = stock + v_take where id = v_item->>'menu_id';
+      end if;
+      v_items := v_items || jsonb_build_array(v_item || jsonb_build_object('deducted', 0));
+    end loop;
+  elsif (v_order.status = 'pending' and p_status = 'cancelled')
+     or (v_order.status = 'accepted' and p_status = 'completed') then
+    v_items := v_order.items;
+  else
+    raise exception 'Status pesanan tidak bisa diubah dari % ke %.', v_order.status, p_status;
+  end if;
+
+  update public.orders
+     set status = p_status, items = v_items, status_changed_at = now()
+   where id = p_order_id
+  returning * into v_order;
+
+  return to_jsonb(v_order);
+end;
+$$;
+
+revoke all on function public.place_order(jsonb) from public;
+grant execute on function public.place_order(jsonb) to anon, authenticated;
+revoke all on function public.update_order_status(uuid, text) from public;
+grant execute on function public.update_order_status(uuid, text) to authenticated;
+
 -- ---------------------------------------------------------------- API access
 
 -- Newer Supabase projects no longer grant table access to the API roles
@@ -160,6 +356,10 @@ grant usage on schema public to anon, authenticated;
 grant select on public.menus, public.categories, public.store_settings to anon, authenticated;
 grant insert, update, delete on public.menus, public.categories, public.store_settings to authenticated;
 revoke all on public.admin_users from anon, authenticated;
+-- Orders are read by admins only (policy below); all changes go through the
+-- functions above.
+revoke all on public.orders from anon, authenticated;
+grant select on public.orders to authenticated;
 
 -- ---------------------------------------------------------------- row level security
 
@@ -190,6 +390,12 @@ create policy "Public can read store settings" on public.store_settings
 drop policy if exists "Admins manage store settings" on public.store_settings;
 create policy "Admins manage store settings" on public.store_settings
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+alter table public.orders enable row level security;
+
+drop policy if exists "Admins read orders" on public.orders;
+create policy "Admins read orders" on public.orders
+  for select to authenticated using (public.is_admin());
 
 -- ---------------------------------------------------------------- menu photos
 
