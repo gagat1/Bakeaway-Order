@@ -11,7 +11,13 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import { CartItem, OrderType, PaymentMethod, PickupDeliveryMethod } from '../types/menu';
+import {
+  CartItem,
+  CustomerDetails,
+  OrderType,
+  PaymentMethod,
+  PickupDeliveryMethod,
+} from '../types/menu';
 import { formatRupiah } from '../utils/format';
 import { DishImage } from './DishImage';
 
@@ -25,10 +31,37 @@ interface CartDrawerProps {
   onUpdateQty: (id: string, delta: number) => void;
   onRemoveItem: (id: string) => void;
   onClearCart: () => void;
+  onUpdateNote: (id: string, note: string) => void;
 }
 
 const PAYMENT_OPTIONS: PaymentMethod[] = ['QRIS', 'Cash'];
 const PICKUP_DELIVERY_OPTIONS: PickupDeliveryMethod[] = ['COD', 'Maxim', 'Self Pickup'];
+
+const DELIVERY_OPTIONS: PickupDeliveryMethod[] = ['COD', 'Maxim'];
+const CUSTOMER_STORAGE_KEY = 'bakeawayy_cake_customer_v1';
+const NOTE_MAX_LENGTH = 120;
+
+function loadSavedCustomer(): CustomerDetails {
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_STORAGE_KEY);
+    if (!raw) return { name: '', address: '' };
+    const parsed = JSON.parse(raw);
+    return {
+      name: typeof parsed?.name === 'string' ? parsed.name : '',
+      address: typeof parsed?.address === 'string' ? parsed.address : '',
+    };
+  } catch {
+    return { name: '', address: '' };
+  }
+}
+
+function saveCustomer(details: CustomerDetails) {
+  try {
+    window.localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(details));
+  } catch {
+    // Ignore storage errors (private mode, quota)
+  }
+}
 
 const STORE_OPEN_HOUR = 8;
 const STORE_CLOSE_HOUR = 21;
@@ -77,10 +110,12 @@ export function CartDrawer({
   onUpdateQty,
   onRemoveItem,
   onClearCart,
+  onUpdateNote,
 }: CartDrawerProps) {
   const { todayStr, tomorrowStr, isStoreOpen } = getJakartaDateInfo();
 
-  const [customerName, setCustomerName] = useState('');
+  const [customerName, setCustomerName] = useState(() => loadSavedCustomer().name);
+  const [address, setAddress] = useState(() => loadSavedCustomer().address);
   const [orderType, setOrderType] = useState<OrderType>(() =>
     isStoreOpen ? 'Order Today' : 'Pre-Order'
   );
@@ -89,6 +124,7 @@ export function CartDrawer({
   const [pickupDelivery, setPickupDelivery] = useState<PickupDeliveryMethod>('Self Pickup');
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [dateError, setDateError] = useState<string | undefined>(undefined);
+  const [addressError, setAddressError] = useState<string | undefined>(undefined);
   const [generatedOrder, setGeneratedOrder] = useState<{
     url: string;
     message: string;
@@ -96,6 +132,8 @@ export function CartDrawer({
   const [copied, setCopied] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const addressInputRef = useRef<HTMLTextAreaElement>(null);
+  const isDelivery = DELIVERY_OPTIONS.includes(pickupDelivery);
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const grandTotal = items.reduce((sum, item) => sum + item.menu.price * item.quantity, 0);
@@ -132,7 +170,9 @@ export function CartDrawer({
     const itemLines = items
       .map((entry, idx) => {
         const subtotal = entry.menu.price * entry.quantity;
-        return `${idx + 1}. ${entry.menu.name} × ${entry.quantity} — ${formatRupiah(subtotal)}`;
+        const line = `${idx + 1}. ${entry.menu.name} × ${entry.quantity} — ${formatRupiah(subtotal)}`;
+        const note = entry.note.trim();
+        return note ? `${line}\n    Note: ${note}` : line;
       })
       .join('\n');
 
@@ -155,6 +195,7 @@ export function CartDrawer({
       `•  Order: ${scheduleLabel}`,
       `•  Payment: ${paymentMethod}`,
       `•  Pickup/Delivery: ${pickupDelivery}`,
+      ...(isDelivery ? [`•  Address: ${address.trim()}`] : []),
       '',
       'Thank you for ordering from Bakeaway Cake! 💜',
     ].join('\n');
@@ -174,8 +215,16 @@ export function CartDrawer({
       return;
     }
 
+    if (isDelivery && !address.trim()) {
+      setAddressError('Please enter your delivery address.');
+      addressInputRef.current?.focus();
+      return;
+    }
+
     setNameError(undefined);
     setDateError(undefined);
+    setAddressError(undefined);
+    saveCustomer({ name: customerName.trim(), address: address.trim() });
     const message = buildWhatsAppMessage();
     const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
     setGeneratedOrder({ url, message });
@@ -354,6 +403,19 @@ export function CartDrawer({
                           </div>
                         </div>
                       </div>
+
+                      <label htmlFor={`note-${entry.menu.id}`} className="sr-only">
+                        Note for {entry.menu.name}
+                      </label>
+                      <input
+                        id={`note-${entry.menu.id}`}
+                        type="text"
+                        value={entry.note}
+                        maxLength={NOTE_MAX_LENGTH}
+                        onChange={(e) => onUpdateNote(entry.menu.id, e.target.value)}
+                        placeholder="Add a note (optional), e.g. gift box, warm up"
+                        className="mt-3 min-h-[40px] w-full rounded-[50px] border border-[#5B56A3]/20 bg-white px-4 py-2 text-xs text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none"
+                      />
                     </div>
                   );
                 })}
@@ -536,7 +598,10 @@ export function CartDrawer({
                               type="button"
                               role="radio"
                               aria-checked={active}
-                              onClick={() => setPickupDelivery(option)}
+                              onClick={() => {
+                                setPickupDelivery(option);
+                                setAddressError(undefined);
+                              }}
                               className={`min-h-[44px] rounded-[50px] border px-2.5 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                                 active
                                   ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
@@ -548,6 +613,37 @@ export function CartDrawer({
                           );
                         })}
                       </div>
+
+                      {isDelivery ? (
+                        <div className="mt-2.5">
+                          <label
+                            htmlFor="delivery-address"
+                            className="block text-xs font-semibold text-[#1E1B2E]"
+                          >
+                            Delivery Address <span className="text-[#6B2E78]">*</span>
+                          </label>
+                          <textarea
+                            ref={addressInputRef}
+                            id="delivery-address"
+                            required
+                            rows={3}
+                            value={address}
+                            onChange={(e) => {
+                              setAddress(e.target.value);
+                              if (addressError) setAddressError(undefined);
+                            }}
+                            placeholder="Street, house number, area, landmark"
+                            className={`mt-1.5 w-full resize-none rounded-[20px] border bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:outline-none ${
+                              addressError
+                                ? 'border-[#6B2E78] ring-1 ring-[#6B2E78]'
+                                : 'border-[#5B56A3]/20 focus:border-[#5B56A3]'
+                            }`}
+                          />
+                          {addressError && (
+                            <p className="mt-1 text-xs font-medium text-[#6B2E78]">{addressError}</p>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 
@@ -606,6 +702,16 @@ export function CartDrawer({
                           )}
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClearCart();
+                          onClose();
+                        }}
+                        className="mt-3 text-xs font-medium text-[#5C5675] underline-offset-4 hover:text-[#5B56A3] hover:underline cursor-pointer"
+                      >
+                        Order sent? Clear bag &amp; start a new order
+                      </button>
                     </div>
                   )}
                 </div>

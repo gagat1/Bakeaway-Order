@@ -27,6 +27,19 @@ function loadInitialCart(): CartItem[] {
   }
 }
 
+// Refresh cart entries with the latest menu data (price, stock, availability),
+// clamp quantities to available stock, and drop items that are gone or sold out.
+function syncCartWithMenus(cart: CartItem[], menus: MenuItem[]): CartItem[] {
+  const byId = new Map(menus.map((m) => [m.id, m]));
+  const next: CartItem[] = [];
+  for (const entry of cart) {
+    const fresh = byId.get(entry.menu.id);
+    if (!fresh || !fresh.is_ready || fresh.stock <= 0) continue;
+    next.push({ ...entry, menu: fresh, quantity: Math.min(entry.quantity, fresh.stock) });
+  }
+  return next;
+}
+
 export default function App() {
   const [menus, setMenus] = useState<MenuItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +55,7 @@ export default function App() {
       const result = await fetchMenus();
       if (!active) return;
       setMenus(result.items);
+      setCart((prev) => syncCartWithMenus(prev, result.items));
       setIsLoading(false);
     }
     load();
@@ -132,6 +146,12 @@ export default function App() {
 
   const handleRemoveItem = (id: string) => {
     setCart((prev) => prev.filter((entry) => entry.menu.id !== id));
+  };
+
+  const handleUpdateNote = (id: string, note: string) => {
+    setCart((prev) =>
+      prev.map((entry) => (entry.menu.id === id ? { ...entry, note } : entry))
+    );
   };
 
   const handleClearCart = () => {
@@ -348,6 +368,7 @@ export default function App() {
         onClose={() => setIsCartOpen(false)}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
+        onUpdateNote={handleUpdateNote}
         onClearCart={handleClearCart}
       />
     </div>

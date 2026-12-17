@@ -36,3 +36,8 @@ export interface CartItem {
   quantity: number;
   note: string;
 }
+
+export interface CustomerDetails {
+  name: string;
+  address: string;
+}
