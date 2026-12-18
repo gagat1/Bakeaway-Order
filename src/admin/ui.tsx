@@ -1,12 +1,17 @@
-import { ReactNode } from 'react';
+import { ReactNode, TextareaHTMLAttributes, useLayoutEffect, useRef } from 'react';
 
 // Shared building blocks so the admin page matches the storefront styling.
 
+// 16px text on phones: iOS Safari zooms the page into any field smaller than that.
 export const inputClass =
-  'min-h-[44px] w-full rounded-[50px] border border-[#5B56A3]/20 bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none disabled:opacity-60';
+  'min-h-[44px] w-full min-w-0 rounded-[50px] border border-[#5B56A3]/20 bg-white px-4 py-2.5 text-base sm:text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none disabled:opacity-60';
+
+// iOS gives time inputs a wide built-in minimum width and centres the value;
+// drop both so two fit side by side on a phone.
+export const timeInputClass = `${inputClass} block appearance-none [&::-webkit-date-and-time-value]:text-left`;
 
 export const textareaClass =
-  'w-full resize-none rounded-[20px] border border-[#5B56A3]/20 bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none';
+  'block w-full min-w-0 resize-none rounded-[20px] border border-[#5B56A3]/20 bg-white px-4 py-3 text-base sm:text-sm leading-relaxed text-[#1E1B2E] placeholder:text-[#5C5675]/70 focus:border-[#5B56A3] focus:outline-none';
 
 export const primaryButton =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[50px] bg-[#5B56A3] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#46418A] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer';
@@ -42,7 +47,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <label htmlFor={htmlFor} className="block text-xs font-semibold text-[#1E1B2E]">
         {label} {required && <span className="text-[#6B2E78]">*</span>}
       </label>
@@ -50,6 +55,23 @@ export function Field({
       {hint && <p className="mt-1 text-xs text-[#5C5675]">{hint}</p>}
     </div>
   );
+}
+
+/** Textarea that grows with its content, so the whole text stays visible. */
+export function AutoTextarea({
+  minRows = 2,
+  className = textareaClass,
+  value,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { minRows?: number; value: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return <textarea ref={ref} rows={minRows} value={value} className={className} {...props} />;
 }
 
 export function Toggle({
