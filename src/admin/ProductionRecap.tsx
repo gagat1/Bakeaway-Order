@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ClipboardList, Copy } from 'lucide-react';
+import { CalendarDays, Check, ClipboardList, Copy } from 'lucide-react';
 import { MenuItem, Order } from '../types/menu';
 import { secondaryButton } from './ui';
 
@@ -140,21 +140,21 @@ export function ProductionRecap({ orders, menus }: { orders: Order[]; menus: Men
     }
   };
 
-  const quickDates: { value: string; label: string }[] = [
-    { value: today, label: 'Hari ini' },
-    { value: tomorrow, label: 'Besok' },
-    ...upcomingDates
-      .filter(([d]) => d !== today && d !== tomorrow)
-      .slice(0, 6)
-      .map(([d]) => ({ value: d, label: formatShortDay(d) })),
-  ];
   const countFor = (d: string) => upcomingDates.find(([x]) => x === d)?.[1] ?? 0;
+  const isOtherDate = date !== today && date !== tomorrow;
+  const segment = (active: boolean) =>
+    `relative flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 rounded-[50px] px-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+      active ? 'bg-[#363173] text-white' : 'text-[#1E1B2E] hover:bg-white/70'
+    }`;
 
   return (
     <div className="mt-4 space-y-4">
       <div className="rounded-[22px] bg-[#EFEBF8] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          {quickDates.map((q) => {
+        <div className="flex w-full gap-1 rounded-[50px] bg-white p-1" role="group" aria-label="Tanggal rekap">
+          {[
+            { value: today, label: 'Hari ini' },
+            { value: tomorrow, label: 'Besok' },
+          ].map((q) => {
             const n = countFor(q.value);
             return (
               <button
@@ -162,24 +162,30 @@ export function ProductionRecap({ orders, menus }: { orders: Order[]; menus: Men
                 type="button"
                 aria-pressed={date === q.value}
                 onClick={() => setDate(q.value)}
-                className={`min-h-[36px] rounded-[50px] border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  date === q.value
-                    ? 'border-[#363173] bg-[#363173] text-white'
-                    : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
-                }`}
+                className={segment(date === q.value)}
               >
                 {q.label}
-                {n > 0 && <span className="ml-1 opacity-70">({n})</span>}
+                {n > 0 && <span className="opacity-70">({n})</span>}
               </button>
             );
           })}
-          <label className="flex min-h-[36px] items-center gap-2 rounded-[50px] border border-[#5B56A3]/20 bg-white px-3.5 text-xs text-[#5C5675]">
-            <span>Tanggal lain</span>
+          {/* The real date input covers the whole segment, so tapping anywhere opens the picker. */}
+          <label className={segment(isOtherDate)}>
+            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{isOtherDate ? formatShortDay(date) : 'Tanggal lain'}</span>
             <input
               type="date"
+              aria-label="Pilih tanggal lain"
               value={date}
               onChange={(e) => e.target.value && setDate(e.target.value)}
-              className="min-w-0 bg-transparent text-base text-[#1E1B2E] focus:outline-none sm:text-xs"
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker?.();
+                } catch {
+                  /* not supported: the browser opens its own picker */
+                }
+              }}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0 text-base"
             />
           </label>
         </div>
