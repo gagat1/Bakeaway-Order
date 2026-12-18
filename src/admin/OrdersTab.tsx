@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Check, CheckCheck, MapPin, RefreshCw, X } from 'lucide-react';
+import { Check, CheckCheck, ClipboardList, List, MapPin, RefreshCw, X } from 'lucide-react';
 import { updateOrderStatus } from '../lib/orders';
 import { MenuItem, Order, OrderStatus } from '../types/menu';
 import { formatRupiah } from '../utils/format';
 import type { AdminContext } from './AdminApp';
+import { ProductionRecap } from './ProductionRecap';
 import { dangerButton, primaryButton, secondaryButton } from './ui';
 
 type Filter = OrderStatus | 'all';
@@ -49,6 +50,7 @@ function formatDay(ymd: string): string {
 }
 
 export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, notify }: AdminContext) {
+  const [view, setView] = useState<'list' | 'recap'>('list');
   const [filter, setFilter] = useState<Filter>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,8 +93,31 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
 
   return (
     <section aria-label="Pesanan">
+      <div className="mb-4 inline-flex rounded-[50px] bg-[#EFEBF8] p-1" role="tablist" aria-label="Tampilan pesanan">
+        {(
+          [
+            { id: 'list', label: 'Daftar pesanan', Icon: List },
+            { id: 'recap', label: 'Rekap produksi', Icon: ClipboardList },
+          ] as const
+        ).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-[50px] px-4 text-[13px] font-medium transition-colors cursor-pointer ${
+              view === id ? 'bg-white text-[#1E1B2E] shadow-sm' : 'text-[#5C5675] hover:text-[#1E1B2E]'
+            }`}
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2 ${view === 'recap' ? 'hidden' : ''}`}>
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -109,16 +134,18 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
             </button>
           ))}
         </div>
-        <button type="button" onClick={refresh} disabled={refreshing} className={secondaryButton}>
+        <button type="button" onClick={refresh} disabled={refreshing} className={`${secondaryButton} ml-auto`}>
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           Muat ulang
         </button>
       </div>
 
+      {view === 'list' && (
       <p className="mt-2 text-xs text-[#5C5675]">
         Pesanan tersimpan otomatis saat pelanggan menekan "Order via WhatsApp". Cocokkan Order ID
         dengan chat WhatsApp, lalu terima pesanan untuk mengurangi stok.
       </p>
+      )}
 
       {ordersError && (
         <div className="mt-4 rounded-[20px] border border-[#6B2E78]/30 bg-white p-4 text-[13px] text-[#6B2E78]">
@@ -134,12 +161,15 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
         <div className="mt-4 h-40 animate-pulse rounded-[25px] bg-[#EFEBF8]" aria-busy="true" />
       )}
 
-      {orders && visible.length === 0 && (
+      {orders && view === 'recap' && <ProductionRecap orders={orders} menus={catalog.menus} />}
+
+      {orders && view === 'list' && visible.length === 0 && (
         <div className="mt-4 rounded-[25px] bg-[#EFEBF8] px-6 py-12 text-center text-[13px] text-[#5C5675]">
           {filter === 'pending' ? 'Belum ada pesanan baru.' : 'Tidak ada pesanan di sini.'}
         </div>
       )}
 
+      {view === 'list' && (
       <ul className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {visible.map((order) => (
           <OrderCard
@@ -164,6 +194,7 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
           />
         ))}
       </ul>
+      )}
     </section>
   );
 }
