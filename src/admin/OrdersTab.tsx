@@ -93,7 +93,7 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
 
   return (
     <section aria-label="Pesanan">
-      <div className="mb-4 inline-flex rounded-[50px] bg-[#EFEBF8] p-1" role="tablist" aria-label="Tampilan pesanan">
+      <div className="mb-4 flex w-full rounded-[50px] bg-[#EFEBF8] p-1" role="tablist" aria-label="Tampilan pesanan">
         {(
           [
             { id: 'list', label: 'Daftar pesanan', Icon: List },
@@ -106,7 +106,7 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
             role="tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-[50px] px-4 text-[13px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[50px] px-4 text-[13px] font-medium transition-colors cursor-pointer ${
               view === id ? 'bg-white text-[#1E1B2E] shadow-sm' : 'text-[#5C5675] hover:text-[#1E1B2E]'
             }`}
           >
