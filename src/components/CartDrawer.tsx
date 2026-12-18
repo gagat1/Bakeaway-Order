@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Clock,
   Copy,
   ExternalLink,
   MessageCircle,
@@ -83,10 +84,10 @@ function getJakartaDateInfo(openTime: string, closeTime: string) {
   const todayStr = `${get('year')}-${get('month')}-${get('day')}`;
   const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
   const tomorrowStr = tomorrow.toISOString().slice(0, 10);
-  const isStoreOpen =
-    nowMinutes >= timeToMinutes(openTime) && nowMinutes < timeToMinutes(closeTime);
+  const isBeforeOpen = nowMinutes < timeToMinutes(openTime);
+  const isStoreOpen = !isBeforeOpen && nowMinutes < timeToMinutes(closeTime);
 
-  return { todayStr, tomorrowStr, isStoreOpen };
+  return { todayStr, tomorrowStr, isStoreOpen, isBeforeOpen };
 }
 
 function formatReadableDate(dateStr: string): string {
@@ -111,14 +112,36 @@ export function CartDrawer({
   onClearCart,
   onUpdateNote,
 }: CartDrawerProps) {
-  const { todayStr, tomorrowStr, isStoreOpen } = getJakartaDateInfo(
+  const { todayStr, tomorrowStr, isStoreOpen, isBeforeOpen } = getJakartaDateInfo(
     settings.open_time,
     settings.close_time
   );
   // Items ordered beyond their stock can only be pre-ordered.
   const needsPreorder = items.some((entry) => entry.quantity > entry.menu.stock);
   const canOrderToday = isStoreOpen && settings.today_orders_enabled && !needsPreorder;
-  const hoursLabel = `${settings.open_time}–${settings.close_time}`;
+  // Shown above the customer details, so customers see why "Order Today"
+  // is unavailable before they reach the schedule buttons.
+  const storeNotice: { title: string; body: string } | null = !isStoreOpen
+    ? isBeforeOpen
+      ? {
+          title: "We're not open yet",
+          body: `Order Today opens at ${settings.open_time} WIB. You can pre-order for tomorrow or later right now.`,
+        }
+      : {
+          title: "We're closed for today",
+          body: `Order Today is back tomorrow at ${settings.open_time} WIB. Pre-orders are still open.`,
+        }
+    : !settings.today_orders_enabled
+      ? {
+          title: 'No same-day orders today',
+          body: "We're not taking Order Today orders today. You can still pre-order for another day.",
+        }
+      : needsPreorder
+        ? {
+            title: 'This order will be a pre-order',
+            body: "Some items are more than today's stock, so they can only be pre-ordered.",
+          }
+        : null;
 
   const [customerName, setCustomerName] = useState(() => loadSavedCustomer().name);
   const [address, setAddress] = useState(() => loadSavedCustomer().address);
@@ -491,7 +514,38 @@ export function CartDrawer({
               </div>
 
               <div className="lg:col-span-5">
-                <div className="sticky top-6 space-y-5 rounded-[25px] bg-[#EFEBF8] p-5 sm:p-6">
+                <div className="sticky top-6 space-y-3">
+                  {storeNotice ? (
+                    <div
+                      role="status"
+                      className="flex gap-3 rounded-[25px] border border-[#6B2E78]/20 bg-white p-4 sm:p-5"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6B2E78]/10 text-[#6B2E78]">
+                        <Clock className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#1E1B2E]">{storeNotice.title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#5C5675]">
+                          {storeNotice.body}
+                        </p>
+                        <p className="mt-2 inline-flex rounded-full bg-[#EFEBF8] px-2.5 py-1 font-mono text-[10px] text-[#5B56A3]">
+                          Open hours {settings.open_time}–{settings.close_time} WIB
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      role="status"
+                      className="flex items-center gap-2 rounded-[50px] bg-white px-4 py-2.5 text-xs text-[#1E1B2E]"
+                    >
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#2E9E6B]" aria-hidden="true" />
+                      <span>
+                        <span className="font-semibold">Open now</span> · Order Today until{' '}
+                        {settings.close_time} WIB
+                      </span>
+                    </div>
+                  )}
+                <div className="space-y-5 rounded-[25px] bg-[#EFEBF8] p-5 sm:p-6">
                   <div className="border-b border-[#5B56A3]/20 pb-2">
                     <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#5B56A3]">
                       Customer Details
@@ -529,20 +583,9 @@ export function CartDrawer({
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="block text-xs font-semibold text-[#1E1B2E]">
-                          Order Schedule <span className="text-[#6B2E78]">*</span>
-                        </span>
-                        <span className="font-mono text-[10px] text-[#5C5675]">
-                          {needsPreorder
-                            ? 'Some items are pre-order only'
-                            : !settings.today_orders_enabled
-                              ? 'Pre-order only today'
-                              : isStoreOpen
-                                ? `Open (${hoursLabel})`
-                                : `Closed (${hoursLabel})`}
-                        </span>
-                      </div>
+                      <span className="block text-xs font-semibold text-[#1E1B2E]">
+                        Order Schedule <span className="text-[#6B2E78]">*</span>
+                      </span>
                       <div
                         className="mt-1.5 grid grid-cols-2 gap-2.5"
                         role="radiogroup"
@@ -803,6 +846,7 @@ export function CartDrawer({
                       </button>
                     </div>
                   )}
+                </div>
                 </div>
               </div>
             </div>
