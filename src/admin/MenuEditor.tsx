@@ -4,13 +4,13 @@ import { DishImage } from '../components/DishImage';
 import { deleteMenu, newMenuId, saveMenu, uploadMenuImage } from '../lib/adminApi';
 import { Category, MenuItem } from '../types/menu';
 import {
+  AutoTextarea,
   Field,
   Toggle,
   dangerButton,
   inputClass,
   primaryButton,
   secondaryButton,
-  textareaClass,
 } from './ui';
 
 interface MenuEditorProps {
@@ -273,12 +273,11 @@ export function MenuEditor({
               </div>
 
               <Field label="Deskripsi" htmlFor="menu-description">
-                <textarea
+                <AutoTextarea
                   id="menu-description"
-                  rows={3}
+                  minRows={4}
                   value={draft.description}
                   onChange={(e) => set('description', e.target.value)}
-                  className={textareaClass}
                 />
               </Field>
 

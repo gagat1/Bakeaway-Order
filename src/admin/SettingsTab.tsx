@@ -4,6 +4,7 @@ import { saveSettings } from '../lib/adminApi';
 import { StoreSettings } from '../types/menu';
 import type { AdminContext } from './AdminApp';
 import {
+  AutoTextarea,
   Field,
   SectionLabel,
   Toggle,
@@ -11,7 +12,7 @@ import {
   inputClass,
   primaryButton,
   secondaryButton,
-  textareaClass,
+  timeInputClass,
 } from './ui';
 
 function normalizePhone(value: string): string {
@@ -127,7 +128,7 @@ export function SettingsTab({ catalog, reload, notify }: AdminContext) {
                   type="time"
                   value={draft.open_time}
                   onChange={(e) => set('open_time', e.target.value)}
-                  className={inputClass}
+                  className={timeInputClass}
                 />
               </Field>
               <Field label="Jam tutup (WIB)" htmlFor="close-time" required>
@@ -136,7 +137,7 @@ export function SettingsTab({ catalog, reload, notify }: AdminContext) {
                   type="time"
                   value={draft.close_time}
                   onChange={(e) => set('close_time', e.target.value)}
-                  className={inputClass}
+                  className={timeInputClass}
                 />
               </Field>
             </div>
@@ -294,21 +295,32 @@ export function SettingsTab({ catalog, reload, notify }: AdminContext) {
           <div className="border-b border-[#5B56A3]/20 pb-2">
             <SectionLabel>Teks di halaman toko</SectionLabel>
           </div>
-          <Field label="Judul" htmlFor="about-title">
-            <input
+          <Field
+            label="Judul"
+            htmlFor="about-title"
+            hint={`${draft.about_title.length} karakter · tampil sebagai judul besar di bagian bawah toko.`}
+          >
+            <AutoTextarea
               id="about-title"
+              minRows={2}
               value={draft.about_title}
-              onChange={(e) => set('about_title', e.target.value)}
-              className={inputClass}
+              // The title is a single heading: keep it on one line of text.
+              onChange={(e) => set('about_title', e.target.value.replace(/\s*\n\s*/g, ' '))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
             />
           </Field>
-          <Field label="Deskripsi" htmlFor="about-text">
-            <textarea
+          <Field
+            label="Deskripsi"
+            htmlFor="about-text"
+            hint={`${draft.about_text.length} karakter · Enter untuk membuat baris baru.`}
+          >
+            <AutoTextarea
               id="about-text"
-              rows={3}
+              minRows={5}
               value={draft.about_text}
               onChange={(e) => set('about_text', e.target.value)}
-              className={textareaClass}
             />
           </Field>
         </div>
