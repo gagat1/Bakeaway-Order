@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FilePlus2, Gift, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, FilePlus2, Gift, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import {
   Invoice,
   InvoiceLine,
@@ -12,10 +12,9 @@ import {
   invoiceTotals,
   lineAmount,
   loadDraft,
-  newLineId,
   saveDraft,
 } from '../lib/invoice';
-import { Order } from '../types/menu';
+import { Category, MenuItem, Order } from '../types/menu';
 import type { AdminContext } from './AdminApp';
 import { InvoicePreview } from './InvoicePreview';
 import {
@@ -65,32 +64,109 @@ function NumberInput({
   );
 }
 
+const CUSTOM = '__custom__';
+const selectClass = `${inputClass} cursor-pointer appearance-none pr-10`;
+
 function LinesEditor({
   lines,
   bonus,
+  menus,
+  categories,
   onChange,
 }: {
   lines: InvoiceLine[];
   bonus: boolean;
+  menus: MenuItem[];
+  categories: Category[];
   onChange: (lines: InvoiceLine[]) => void;
 }) {
   const update = (id: string, patch: Partial<InvoiceLine>) =>
     onChange(lines.map((line) => (line.id === id ? { ...line, ...patch } : line)));
 
+  // Menus grouped by category, in the store's category order.
+  const groups = useMemo(() => {
+    const order = new Map(categories.map((c, i) => [c.name, i]));
+    const byCat = new Map<string, MenuItem[]>();
+    for (const m of menus) {
+      const list = byCat.get(m.category) ?? [];
+      list.push(m);
+      byCat.set(m.category, list);
+    }
+    return [...byCat.entries()].sort(
+      ([a], [b]) => (order.get(a) ?? 999) - (order.get(b) ?? 999) || a.localeCompare(b)
+    );
+  }, [menus, categories]);
+
+  const pickMenu = (line: InvoiceLine, value: string) => {
+    if (value === CUSTOM) {
+      update(line.id, { custom: true });
+      return;
+    }
+    const menu = menus.find((m) => m.id === value);
+    if (!menu) {
+      update(line.id, { name: '', custom: false });
+      return;
+    }
+    // Picking a menu fills its name and current price (bonus lines stay FREE).
+    update(line.id, { name: menu.name, price: bonus ? line.price : menu.price, custom: false });
+  };
+
   return (
     <div className="space-y-3">
-      {lines.map((line, index) => (
+      {lines.map((line, index) => {
+        const matched = menus.find((m) => m.name === line.name.trim());
+        const isCustom = menus.length === 0 || line.custom || (!!line.name.trim() && !matched);
+        return (
         <div key={line.id} className="rounded-[20px] bg-white p-3 sm:p-4">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1 space-y-2">
-              <input
-                type="text"
-                aria-label={`Nama item ${index + 1}`}
-                value={line.name}
-                onChange={(e) => update(line.id, { name: e.target.value })}
-                placeholder="Nama item, mis. Salt Bread Original"
-                className={inputClass}
-              />
+              {isCustom ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label={`Nama item ${index + 1}`}
+                    value={line.name}
+                    onChange={(e) => update(line.id, { name: e.target.value, custom: true })}
+                    placeholder="Nama item"
+                    className={inputClass}
+                    autoFocus={line.custom && !line.name}
+                  />
+                  {menus.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => update(line.id, { name: '', custom: false })}
+                      className="shrink-0 text-xs font-medium text-[#5B56A3] underline-offset-4 hover:underline cursor-pointer"
+                    >
+                      Pilih menu
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="relative">
+                <select
+                  aria-label={`Menu item ${index + 1}`}
+                  value={matched?.id ?? ''}
+                  onChange={(e) => pickMenu(line, e.target.value)}
+                  className={`${selectClass} ${matched ? '' : 'text-[#5C5675]/80'}`}
+                >
+                  <option value="">Pilih menu…</option>
+                  {groups.map(([category, items]) => (
+                    <optgroup key={category} label={category}>
+                      {items.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <option value={CUSTOM}>Item lain (ketik manual)…</option>
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5B56A3]"
+                  aria-hidden="true"
+                />
+                </div>
+              )}
               <input
                 type="text"
                 aria-label={`Keterangan item ${index + 1}`}
@@ -140,7 +216,8 @@ function LinesEditor({
             )}
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -276,18 +353,6 @@ export function InvoiceTab({ catalog, orders, notify, seed }: AdminContext & { s
     if (order) setInvoice(invoiceFromOrder(order));
   };
 
-  const addMenu = (id: string) => {
-    const menu = sellableMenus.find((m) => m.id === id);
-    if (!menu) return;
-    setInvoice((cur) => {
-      const items = cur.items.filter((l) => l.name.trim() || l.price);
-      return {
-        ...cur,
-        items: [...items, { id: newLineId(), name: menu.name, description: '', qty: 1, price: menu.price }],
-      };
-    });
-  };
-
   return (
     <section aria-label="Invoice" className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
       <div className="space-y-5">
@@ -399,6 +464,8 @@ export function InvoiceTab({ catalog, orders, notify, seed }: AdminContext & { s
           <LinesEditor
             lines={invoice.items}
             bonus={false}
+            menus={sellableMenus}
+            categories={catalog.categories}
             onChange={(items) => patch({ items })}
           />
           <div className="flex flex-wrap gap-2">
@@ -410,21 +477,6 @@ export function InvoiceTab({ catalog, orders, notify, seed }: AdminContext & { s
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Tambah item
             </button>
-            {sellableMenus.length > 0 && (
-              <select
-                aria-label="Tambah dari menu"
-                value=""
-                onChange={(e) => e.target.value && addMenu(e.target.value)}
-                className="min-h-[40px] w-full min-w-0 cursor-pointer rounded-[50px] border border-[#5B56A3]/25 bg-white px-4 text-base text-[#1E1B2E] sm:w-auto sm:text-xs"
-              >
-                <option value="">Tambah dari menu…</option>
-                {sellableMenus.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} · {formatIdr(m.price)}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         </div>
 
@@ -435,7 +487,13 @@ export function InvoiceTab({ catalog, orders, notify, seed }: AdminContext & { s
           {invoice.bonus.length === 0 ? (
             <p className="text-xs text-[#5C5675]">Opsional. Bagian ini tidak tercetak kalau kosong.</p>
           ) : (
-            <LinesEditor lines={invoice.bonus} bonus onChange={(bonus) => patch({ bonus })} />
+            <LinesEditor
+              lines={invoice.bonus}
+              bonus
+              menus={sellableMenus}
+              categories={catalog.categories}
+              onChange={(bonus) => patch({ bonus })}
+            />
           )}
           <button
             type="button"

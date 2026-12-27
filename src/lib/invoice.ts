@@ -8,6 +8,8 @@ export interface InvoiceLine {
   qty: number;
   /** Price per unit in rupiah. 0 shows as FREE. */
   price: number;
+  /** True when the name is typed by hand instead of picked from the menu. */
+  custom?: boolean;
 }
 
 export interface Invoice {
