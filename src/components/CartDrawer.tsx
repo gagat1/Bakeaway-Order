@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import { maxOrderQty } from '../lib/catalog';
+import { maxOrderQty, openPreorderDates } from '../lib/catalog';
 import { OrderValidationError, placeOrder } from '../lib/orders';
 import { CartItem, CustomerDetails, OrderType, StoreSettings } from '../types/menu';
 import { formatRupiah } from '../utils/format';
@@ -119,27 +119,37 @@ export function CartDrawer({
   // Items ordered beyond their stock can only be pre-ordered.
   const needsPreorder = items.some((entry) => entry.quantity > entry.menu.stock);
   const canOrderToday = isStoreOpen && settings.today_orders_enabled && !needsPreorder;
+  // null: any date from tomorrow. Otherwise only these dates (may be empty).
+  const poDates = openPreorderDates(settings, tomorrowStr);
+  const preorderClosed = poDates !== null && poDates.length === 0;
+  const poDateList = (poDates ?? []).map(formatReadableDate).join(', ');
   // Shown above the customer details, so customers see why "Order Today"
   // is unavailable before they reach the schedule buttons.
+  const preorderLine =
+    poDates === null
+      ? ''
+      : poDates.length
+        ? `Pre-orders are open for ${poDateList} only.`
+        : 'Pre-orders are closed for now.';
   const storeNotice: { title: string; body: string } | null = !isStoreOpen
     ? isBeforeOpen
       ? {
           title: "We're not open yet",
-          body: `Order Today opens at ${settings.open_time} WIB. You can pre-order for tomorrow or later right now.`,
+          body: `Order Today opens at ${settings.open_time} WIB. ${preorderLine || 'You can pre-order for tomorrow or later right now.'}`,
         }
       : {
           title: "We're closed for today",
-          body: `Order Today is back tomorrow at ${settings.open_time} WIB. Pre-orders are still open.`,
+          body: `Order Today is back tomorrow at ${settings.open_time} WIB. ${preorderLine || 'Pre-orders are still open.'}`,
         }
     : !settings.today_orders_enabled
       ? {
           title: 'No same-day orders today',
-          body: "We're not taking Order Today orders today. You can still pre-order for another day.",
+          body: `We're not taking Order Today orders today. ${preorderLine || 'You can still pre-order for another day.'}`,
         }
       : needsPreorder
         ? {
             title: 'This order will be a pre-order',
-            body: "Some items are more than today's stock, so they can only be pre-ordered.",
+            body: `Some items are more than today's stock, so they can only be pre-ordered. ${preorderLine}`.trim(),
           }
         : null;
 
@@ -209,6 +219,9 @@ export function CartDrawer({
 
   const activeOrderType: OrderType =
     orderType === 'Order Today' && !canOrderToday ? 'Pre-Order' : orderType;
+  // With set pre-order dates, keep the choice on one of them.
+  const activePreOrderDate =
+    poDates === null ? preOrderDate : poDates.includes(preOrderDate) ? preOrderDate : (poDates[0] ?? '');
 
   const buildWhatsAppMessage = (orderCode?: string): string => {
     const itemLines = items
@@ -223,7 +236,7 @@ export function CartDrawer({
     const scheduleLabel =
       activeOrderType === 'Order Today'
         ? `Order Today (${formatReadableDate(todayStr)})`
-        : `Pre-Order (${formatReadableDate(preOrderDate)})`;
+        : `Pre-Order (${formatReadableDate(activePreOrderDate)})`;
 
     return [
       'NEW ORDER — BAKEAWAY CAKE',
@@ -256,7 +269,14 @@ export function CartDrawer({
       return;
     }
 
-    if (activeOrderType === 'Pre-Order' && (!preOrderDate || preOrderDate < tomorrowStr)) {
+    if (activeOrderType === 'Pre-Order' && preorderClosed) {
+      setDateError('Pre-orders are closed for now.');
+      return;
+    }
+    if (
+      activeOrderType === 'Pre-Order' &&
+      (!activePreOrderDate || activePreOrderDate < tomorrowStr)
+    ) {
       setDateError('Please select a valid pre-order date (starting tomorrow).');
       return;
     }
@@ -277,7 +297,7 @@ export function CartDrawer({
       customer_name: customerName.trim(),
       address: isDelivery ? address.trim() : '',
       order_type: activeOrderType,
-      order_date: activeOrderType === 'Order Today' ? todayStr : preOrderDate,
+      order_date: activeOrderType === 'Order Today' ? todayStr : activePreOrderDate,
       payment_method: paymentMethod,
       delivery_method: pickupDelivery,
       items: items.map((entry) => ({
@@ -615,17 +635,21 @@ export function CartDrawer({
                           type="button"
                           role="radio"
                           aria-checked={activeOrderType === 'Pre-Order'}
+                          disabled={preorderClosed && canOrderToday}
                           onClick={() => {
+                            if (preorderClosed && canOrderToday) return;
                             setOrderType('Pre-Order');
                             if (!preOrderDate || preOrderDate < tomorrowStr) {
                               setPreOrderDate(tomorrowStr);
                             }
                             setDateError(undefined);
                           }}
-                          className={`min-h-[44px] rounded-[50px] border px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                            activeOrderType === 'Pre-Order'
-                              ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
-                              : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
+                          className={`min-h-[44px] rounded-[50px] border px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                            preorderClosed && canOrderToday
+                              ? 'border-[#1E1B2E]/10 bg-white/60 text-[#5C5675]/60 cursor-not-allowed'
+                              : activeOrderType === 'Pre-Order'
+                                ? 'border-[#5B56A3] bg-[#5B56A3] text-white cursor-pointer'
+                                : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3] cursor-pointer'
                           }`}
                         >
                           Pre-Order
@@ -639,28 +663,73 @@ export function CartDrawer({
                         </p>
                       ) : (
                         <div className="mt-2.5">
-                          <label
-                            htmlFor="preorder-date"
-                            className="block text-xs font-semibold text-[#1E1B2E]"
-                          >
-                            Pre-Order Date <span className="text-[#6B2E78]">*</span>
-                          </label>
-                          <input
-                            id="preorder-date"
-                            type="date"
-                            required
-                            min={tomorrowStr}
-                            value={preOrderDate}
-                            onChange={(e) => {
-                              setPreOrderDate(e.target.value);
-                              if (dateError) setDateError(undefined);
-                            }}
-                            className={`mt-1.5 min-h-[44px] w-full rounded-[50px] border bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] focus:outline-none ${
-                              dateError
-                                ? 'border-[#6B2E78] ring-1 ring-[#6B2E78]'
-                                : 'border-[#5B56A3]/20 focus:border-[#5B56A3]'
-                            }`}
-                          />
+                          {poDates === null ? (
+                            <>
+                            <label
+                              htmlFor="preorder-date"
+                              className="block text-xs font-semibold text-[#1E1B2E]"
+                            >
+                              Pre-Order Date <span className="text-[#6B2E78]">*</span>
+                            </label>
+                            <input
+                              id="preorder-date"
+                              type="date"
+                              required
+                              min={tomorrowStr}
+                              value={preOrderDate}
+                              onChange={(e) => {
+                                setPreOrderDate(e.target.value);
+                                if (dateError) setDateError(undefined);
+                              }}
+                              className={`mt-1.5 min-h-[44px] w-full rounded-[50px] border bg-white px-4 py-2.5 text-[13px] text-[#1E1B2E] focus:outline-none ${
+                                dateError
+                                  ? 'border-[#6B2E78] ring-1 ring-[#6B2E78]'
+                                  : 'border-[#5B56A3]/20 focus:border-[#5B56A3]'
+                              }`}
+                            />
+                            </>
+                          ) : preorderClosed ? (
+                            <p className="rounded-[18px] border border-[#6B2E78]/20 bg-white px-4 py-3 text-xs text-[#6B2E78]">
+                              Pre-orders are closed for now. Please check back later.
+                            </p>
+                          ) : (
+                            <>
+                              <span className="block text-xs font-semibold text-[#1E1B2E]">
+                                Pre-Order Date <span className="text-[#6B2E78]">*</span>
+                              </span>
+                              <div
+                                className="mt-1.5 flex flex-wrap gap-2"
+                                role="radiogroup"
+                                aria-label="Pre-Order Date"
+                              >
+                                {poDates.map((d) => (
+                                  <button
+                                    key={d}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={activePreOrderDate === d}
+                                    onClick={() => {
+                                      setPreOrderDate(d);
+                                      if (dateError) setDateError(undefined);
+                                    }}
+                                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[50px] border px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+                                      activePreOrderDate === d
+                                        ? 'border-[#5B56A3] bg-[#5B56A3] text-white'
+                                        : 'border-[#5B56A3]/20 bg-white text-[#1E1B2E] hover:border-[#5B56A3]'
+                                    }`}
+                                  >
+                                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {formatReadableDate(d)}
+                                  </button>
+                                ))}
+                              </div>
+                              <p className="mt-1.5 text-xs text-[#5C5675]">
+                                {poDates.length === 1
+                                  ? 'Pre-orders are only open for this date.'
+                                  : 'Pre-orders are only open for these dates.'}
+                              </p>
+                            </>
+                          )}
                           {dateError && (
                             <p className="mt-1 text-xs font-medium text-[#6B2E78]">{dateError}</p>
                           )}

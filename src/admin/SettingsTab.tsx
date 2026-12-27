@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { ExternalLink, Plus, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, Plus, X } from 'lucide-react';
 import { saveSettings } from '../lib/adminApi';
 import { StoreSettings } from '../types/menu';
 import type { AdminContext } from './AdminApp';
@@ -21,6 +21,30 @@ function normalizePhone(value: string): string {
   return digits;
 }
 
+function jakartaDate(offsetDays = 0): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return new Date(Date.UTC(get('year'), get('month') - 1, get('day') + offsetDays))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function formatDateId(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 function validate(s: StoreSettings): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!/^62\d{8,13}$/.test(s.whatsapp_number))
@@ -37,6 +61,7 @@ function validate(s: StoreSettings): Record<string, string> {
 export function SettingsTab({ catalog, reload, notify }: AdminContext) {
   const [draft, setDraft] = useState<StoreSettings>(() => structuredClone(catalog.settings));
   const [newPayment, setNewPayment] = useState('');
+  const [newPoDate, setNewPoDate] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -51,6 +76,22 @@ export function SettingsTab({ catalog, reload, notify }: AdminContext) {
     if (!name || draft.payment_methods.includes(name)) return;
     set('payment_methods', [...draft.payment_methods, name]);
     setNewPayment('');
+  };
+
+  const tomorrow = jakartaDate(1);
+  const limitPreorder = draft.preorder_dates.length > 0;
+  const openPoDates = draft.preorder_dates.filter((d) => d >= tomorrow);
+
+  const addPoDate = () => {
+    if (!newPoDate || newPoDate < tomorrow) {
+      setErrors((e) => ({ ...e, preorder_dates: 'Pilih tanggal mulai besok.' }));
+      return;
+    }
+    if (!draft.preorder_dates.includes(newPoDate)) {
+      set('preorder_dates', [...draft.preorder_dates, newPoDate].sort());
+    }
+    setNewPoDate('');
+    setErrors(({ preorder_dates: _removed, ...rest }) => rest);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -73,7 +114,13 @@ export function SettingsTab({ catalog, reload, notify }: AdminContext) {
       notify('Pengaturan toko disimpan.');
       await reload();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.', 'error');
+      const message = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.';
+      notify(
+        message.includes('preorder_dates')
+          ? 'Kolom preorder_dates belum ada di database. Jalankan SQL migrasi pre-order dulu di Supabase.'
+          : message,
+        'error'
+      );
     } finally {
       setBusy(false);
     }
@@ -160,6 +207,93 @@ export function SettingsTab({ catalog, reload, notify }: AdminContext) {
               label="Terima pesanan hari ini"
               onChange={(next) => set('today_orders_enabled', next)}
             />
+          </div>
+
+          <div className="space-y-3 rounded-[18px] bg-white px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1E1B2E]">Pre-order hanya di tanggal tertentu</p>
+                <p className="text-xs text-[#5C5675]">
+                  {limitPreorder
+                    ? 'Pelanggan hanya bisa memilih tanggal di bawah ini.'
+                    : 'Mati: pelanggan bebas memilih tanggal pre-order mulai besok.'}
+                </p>
+              </div>
+              <Toggle
+                checked={limitPreorder}
+                label="Pre-order hanya di tanggal tertentu"
+                onChange={(next) => {
+                  set('preorder_dates', next ? [tomorrow] : []);
+                  setErrors(({ preorder_dates: _removed, ...rest }) => rest);
+                }}
+              />
+            </div>
+
+            {limitPreorder && (
+              <>
+                <ul className="flex flex-wrap gap-2" aria-label="Tanggal pre-order">
+                  {draft.preorder_dates.map((d) => {
+                    const past = d < tomorrow;
+                    return (
+                      <li
+                        key={d}
+                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[50px] pl-3.5 pr-1 text-[13px] font-medium ${
+                          past ? 'bg-[#1E1B2E]/5 text-[#5C5675] line-through' : 'bg-[#EFEBF8] text-[#1E1B2E]'
+                        }`}
+                      >
+                        <CalendarDays className="h-3.5 w-3.5 text-[#5B56A3]" aria-hidden="true" />
+                        {formatDateId(d)}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            set(
+                              'preorder_dates',
+                              draft.preorder_dates.filter((x) => x !== d)
+                            )
+                          }
+                          aria-label={`Hapus tanggal ${formatDateId(d)}`}
+                          className={`${iconButton} h-[30px] w-[30px]`}
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="flex gap-2">
+                  <label htmlFor="new-po-date" className="sr-only">
+                    Tambah tanggal pre-order
+                  </label>
+                  <input
+                    id="new-po-date"
+                    type="date"
+                    min={tomorrow}
+                    value={newPoDate}
+                    onChange={(e) => setNewPoDate(e.target.value)}
+                    className={timeInputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={addPoDate}
+                    disabled={!newPoDate}
+                    aria-label="Tambahkan tanggal"
+                    className={`${secondaryButton} min-h-[44px] shrink-0`}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Tambah
+                  </button>
+                </div>
+                {errorText('preorder_dates')}
+                {openPoDates.length === 0 && (
+                  <p className="text-xs font-medium text-[#6B2E78]">
+                    Semua tanggal sudah lewat, jadi pre-order sedang tertutup. Tambahkan tanggal baru.
+                  </p>
+                )}
+                <p className="text-xs text-[#5C5675]">
+                  Menghapus semua tanggal mengembalikan pre-order ke tanggal bebas.
+                </p>
+              </>
+            )}
           </div>
         </div>
 

@@ -79,9 +79,28 @@ export function mapSettingsRow(row: Row | null | undefined): StoreSettings {
     delivery_options:
       parseDeliveryOptions(row.delivery_options) ??
       structuredClone(DEFAULT_SETTINGS.delivery_options),
+    preorder_dates: parsePreorderDates(row.preorder_dates),
     about_title: text(row.about_title, DEFAULT_SETTINGS.about_title),
     about_text: text(row.about_text, DEFAULT_SETTINGS.about_text),
   };
+}
+
+/** Sorted, unique YYYY-MM-DD dates; anything else is dropped. */
+export function parsePreorderDates(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const dates = value
+    .map((v) => String(v).slice(0, 10))
+    .filter((v) => /^\d{4}-\d{2}-\d{2}$/.test(v));
+  return [...new Set(dates)].sort();
+}
+
+/**
+ * Dates a customer can pre-order for right now, or null when any date from
+ * tomorrow is allowed.
+ */
+export function openPreorderDates(settings: StoreSettings, tomorrow: string): string[] | null {
+  if (settings.preorder_dates.length === 0) return null;
+  return settings.preorder_dates.filter((d) => d >= tomorrow);
 }
 
 /** Ready to sell from stock right now. */

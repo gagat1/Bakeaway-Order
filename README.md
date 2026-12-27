@@ -63,7 +63,8 @@ login in demo mode. "Reset demo" restores the original menu.
    order functions, the access rules, and the `menu-images` storage bucket for
    photos, and seeds the current menu. It is safe to run again; existing data
    is kept. Run it again whenever this file changes (e.g. after pulling a new
-   version) **before** deploying the new code.
+   version) **before** deploying the new code. For an existing database, the
+   smaller files in `supabase/migrations/` add just one change each.
 3. Copy `.env.example` to `.env` and fill in:
 
    ```
