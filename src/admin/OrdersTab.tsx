@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, CheckCheck, ClipboardList, List, MapPin, RefreshCw, X } from 'lucide-react';
+import { Check, CheckCheck, ClipboardList, FileText, List, MapPin, RefreshCw, X } from 'lucide-react';
 import { updateOrderStatus } from '../lib/orders';
 import { MenuItem, Order, OrderStatus } from '../types/menu';
 import { formatRupiah } from '../utils/format';
@@ -49,7 +49,7 @@ function formatDay(ymd: string): string {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, notify }: AdminContext) {
+export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, notify, openInvoice }: AdminContext) {
   const [view, setView] = useState<'list' | 'recap'>('list');
   const [filter, setFilter] = useState<Filter>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -187,6 +187,7 @@ export function OrdersTab({ catalog, orders, ordersError, reload, reloadOrders, 
             onComplete={() =>
               changeStatus(order, 'completed', `Pesanan ${order.code} ditandai selesai.`)
             }
+            onInvoice={() => openInvoice(order)}
             onCancelAccepted={() => {
               if (!window.confirm(`Batalkan pesanan ${order.code}? Stok akan dikembalikan.`)) return;
               changeStatus(order, 'cancelled', `Pesanan ${order.code} dibatalkan, stok dikembalikan.`);
@@ -207,6 +208,7 @@ function OrderCard({
   onReject,
   onComplete,
   onCancelAccepted,
+  onInvoice,
 }: {
   order: Order;
   menusById: Map<string, MenuItem>;
@@ -215,6 +217,7 @@ function OrderCard({
   onReject: () => void;
   onComplete: () => void;
   onCancelAccepted: () => void;
+  onInvoice: () => void;
 }) {
   // Before accepting, show whether stock covers each line.
   const stockProblems = order.status === 'pending'
@@ -325,6 +328,12 @@ function OrderCard({
             Batalkan
           </button>
         </div>
+      )}
+      {order.status !== 'cancelled' && (
+        <button type="button" onClick={onInvoice} className={`${secondaryButton} mt-2 self-start`}>
+          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          Buat invoice
+        </button>
       )}
     </li>
   );
