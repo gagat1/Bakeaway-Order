@@ -128,10 +128,14 @@ create table if not exists public.store_settings (
   today_orders_enabled boolean not null default true,
   payment_methods      text[] not null default '{}',
   delivery_options     jsonb not null default '[]'::jsonb,
+  preorder_dates       date[] not null default '{}',
   about_title          text not null default '',
   about_text           text not null default '',
   updated_at           timestamptz not null default now()
 );
+
+-- Upgrade older databases. Empty = customers may pre-order any date from tomorrow.
+alter table public.store_settings add column if not exists preorder_dates date[] not null default '{}';
 
 drop trigger if exists store_settings_touch_updated_at on public.store_settings;
 create trigger store_settings_touch_updated_at
@@ -196,6 +200,7 @@ declare
   v_qty   integer;
   v_code  text;
   v_id    uuid;
+  v_po_dates date[];
 begin
   if v_name = '' then
     raise exception 'Please enter your name.';
@@ -210,6 +215,12 @@ begin
   end;
   if v_date is null then
     raise exception 'Invalid order date.';
+  end if;
+  -- When the store opens pre-orders for set dates only, accept just those.
+  select preorder_dates into v_po_dates from public.store_settings where id = 1;
+  if v_type = 'Pre-Order' and coalesce(cardinality(v_po_dates), 0) > 0
+     and not (v_date = any(v_po_dates)) then
+    raise exception 'Pre-orders are only open for selected dates. Please pick one of them.';
   end if;
   if jsonb_typeof(payload->'items') is distinct from 'array'
      or jsonb_array_length(payload->'items') = 0 then

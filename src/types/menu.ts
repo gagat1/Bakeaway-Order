@@ -56,6 +56,11 @@ export interface StoreSettings {
   today_orders_enabled: boolean;
   payment_methods: string[];
   delivery_options: DeliveryOption[];
+  /**
+   * YYYY-MM-DD dates customers may pre-order for. Empty: any date from
+   * tomorrow on.
+   */
+  preorder_dates: string[];
   about_title: string;
   about_text: string;
 }

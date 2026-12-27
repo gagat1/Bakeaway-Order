@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     { name: 'Maxim', requires_address: true },
     { name: 'Self Pickup', requires_address: false },
   ],
+  preorder_dates: [],
   about_title: 'Buttery salt bread, chunky cookies & Basque cheesecake.',
   about_text:
     'Freshly baked in small batches with Anchor Cream Cheese and selected ingredients. Pick your treats and send your order directly via WhatsApp.',

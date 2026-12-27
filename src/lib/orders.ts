@@ -10,6 +10,8 @@ import { MenuItem, NewOrder, Order, OrderItem, OrderStatus } from '../types/menu
 import { readDemoData, writeDemoData } from './demoStore';
 import { supabase } from './supabase';
 
+const PREORDER_DATE_MESSAGE = 'Pre-orders are only open for selected dates. Please pick one of them.';
+
 /** A problem the customer can fix (shown as-is in the checkout). */
 export class OrderValidationError extends Error {}
 
@@ -106,6 +108,10 @@ export async function placeOrder(order: NewOrder): Promise<PlaceOrderResult> {
   if (!supabase) {
     const data = readDemoData();
     const { items, total } = buildOrderItems(order, data.menus);
+    const poDates = data.settings.preorder_dates ?? [];
+    if (order.order_type === 'Pre-Order' && poDates.length && !poDates.includes(order.order_date)) {
+      throw new OrderValidationError(PREORDER_DATE_MESSAGE);
+    }
     const saved: Order = {
       id: crypto.randomUUID(),
       code: makeCode(new Set(data.orders.map((o) => o.code))),
