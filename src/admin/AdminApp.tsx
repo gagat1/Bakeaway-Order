@@ -8,17 +8,19 @@ import { Catalog, Order } from '../types/menu';
 import { CategoriesTab } from './CategoriesTab';
 import { LoginScreen } from './LoginScreen';
 import { MenuTab } from './MenuTab';
+import { InvoiceSeed, InvoiceTab } from './InvoiceTab';
 import { OrdersTab } from './OrdersTab';
 import { SettingsTab } from './SettingsTab';
 import { Toast, ToastMessage, primaryButton, secondaryButton } from './ui';
 
-type Tab = 'orders' | 'menu' | 'categories' | 'settings';
+type Tab = 'orders' | 'invoice' | 'menu' | 'categories' | 'settings';
 type SessionState = 'checking' | 'signed-out' | 'not-admin' | 'ready';
 
 const ORDERS_POLL_MS = 30_000;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'orders', label: 'Pesanan' },
+  { id: 'invoice', label: 'Invoice' },
   { id: 'menu', label: 'Menu & Stok' },
   { id: 'categories', label: 'Kategori' },
   { id: 'settings', label: 'Pengaturan Toko' },
@@ -31,6 +33,8 @@ export interface AdminContext {
   reload: () => Promise<void>;
   reloadOrders: () => Promise<void>;
   notify: (text: string, kind?: ToastMessage['kind']) => void;
+  /** Open the Invoice tab filled in from this order. */
+  openInvoice: (order: Order) => void;
 }
 
 export default function AdminApp() {
@@ -42,6 +46,7 @@ export default function AdminApp() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [ordersError, setOrdersError] = useState<string | undefined>();
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [invoiceSeed, setInvoiceSeed] = useState<InvoiceSeed | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const notify = useCallback((text: string, kind: ToastMessage['kind'] = 'success') => {
@@ -130,7 +135,19 @@ export default function AdminApp() {
 
   const isDemo = catalog?.mode === 'demo';
   const context: AdminContext | null = catalog
-    ? { catalog, orders, ordersError, reload, reloadOrders, notify }
+    ? {
+        catalog,
+        orders,
+        ordersError,
+        reload,
+        reloadOrders,
+        notify,
+        openInvoice: (order: Order) => {
+          setInvoiceSeed({ order, nonce: Date.now() });
+          setTab('invoice');
+          window.scrollTo({ top: 0 });
+        },
+      }
     : null;
   const pendingCount = orders?.filter((o) => o.status === 'pending').length ?? 0;
 
@@ -246,6 +263,7 @@ export default function AdminApp() {
         {context && (
           <div className="mt-5">
             {tab === 'orders' && <OrdersTab {...context} />}
+            {tab === 'invoice' && <InvoiceTab {...context} seed={invoiceSeed} />}
             {tab === 'menu' && <MenuTab {...context} />}
             {tab === 'categories' && <CategoriesTab {...context} />}
             {tab === 'settings' && <SettingsTab {...context} />}

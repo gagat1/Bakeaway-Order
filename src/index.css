@@ -36,3 +36,26 @@
     scroll-behavior: auto;
   }
 }
+
+/* Inter, only used by the admin invoice preview (same font as the PDF). */
+@font-face {
+  font-family: "Inter Invoice";
+  src: url("/fonts/Inter-400.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter Invoice";
+  src: url("/fonts/Inter-500.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter Invoice";
+  src: url("/fonts/Inter-600.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+.invoice-font {
+  font-family: "Inter Invoice", Inter, ui-sans-serif, system-ui, sans-serif;
+}
